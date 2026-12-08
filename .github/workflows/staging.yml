@@ -1,0 +1,59 @@
+# Delivers staging from the branch chosen when it is started, by hand, and only on the owner's
+# go-ahead (SDLC.md §8): the API, the hosting and the release of staging, then the smoke that reads
+# what chat.stg.memorysmith.app serves. Reaches AWS through OIDC, with no stored key, under the role
+# the GitHub environment `staging` names.
+name: Staging
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+# One delivery of staging at a time, and a second one waits instead of racing it.
+concurrency:
+  group: deliver-staging
+  cancel-in-progress: false
+
+jobs:
+  deliver:
+    name: Deliver staging
+    runs-on: ubuntu-latest
+    # The OIDC subject the delivery role trusts names this environment.
+    environment: staging
+    env:
+      COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Enable the pnpm pinned in package.json
+        run: corepack enable
+      - run: pnpm install --frozen-lockfile
+      - name: Build the page
+        run: pnpm -C memorysmithapp-chat-frontend build
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: us-east-1
+          role-session-name: chat-staging-${{ github.run_id }}
+      # The stacks of staging only: the delivery roles and the budgets are deployed by hand, never by a run.
+      - name: Deploy the API, the hosting and the release of staging
+        run: >-
+          pnpm -C memorysmithapp-chat-infra exec cdk deploy
+          MemorysmithChatStagingApi MemorysmithChatStagingHosting MemorysmithChatStagingRelease
+          --require-approval never -c commit="$GITHUB_SHA"
+      - name: Smoke
+        run: pnpm -C memorysmithapp-chat-infra smoke --environment staging --commit "$GITHUB_SHA"
+      - name: Summary
+        run: |
+          version=$(node -p 'require("./package.json").version')
+          {
+            echo "### Staging"
+            echo ""
+            echo "- Version: \`$version\` at \`${GITHUB_SHA::7}\`, from \`$GITHUB_REF_NAME\`"
+            echo "- Served at: https://chat.stg.memorysmith.app"
+          } >> "$GITHUB_STEP_SUMMARY"

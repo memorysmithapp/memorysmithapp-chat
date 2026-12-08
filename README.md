@@ -2,16 +2,32 @@
 
 A standard assistant over Amazon Bedrock, integrated with [MemorySmith](https://memorysmith.app) through the system prompt, the MCP server and guardrails: each person holds a chat subscription that sets the models they may use, their quotas and the storage of their conversations, projects and attachments, and the owner governs subscriptions and the policies for agents and subagents.
 
-The product does not exist in this repository yet: today it holds the documents it is built by and the checks that keep them true.
+Today it is an empty chat: a page and an API that say which version an environment serves and which MemorySmith it pairs with. Staging answers on `chat.stg.memorysmith.app`, paired with MemorySmith staging, and production on `chat.memorysmith.app`, paired with MemorySmith production.
 
 ## Start
 
 With Node 24 and Corepack (`corepack enable`), from the root:
 
 ```sh
-pnpm run quality   # the checks the workflow Quality runs on every pull request
-pnpm test          # their tests
+pnpm run quality                              # the checks of the documents, the version and the direction between the projects
+pnpm test                                     # their tests
+pnpm install                                  # the workspace
+pnpm typecheck && pnpm test:packages          # every project
+pnpm -C memorysmithapp-chat-frontend build    # the page
+pnpm -C memorysmithapp-chat-infra synth       # every stack, with no AWS credential
 ```
+
+To see the page on a workstation, copy `memorysmithapp-chat-frontend/config.example.json` to `config.local.json` beside it and run `pnpm -C memorysmithapp-chat-frontend dev`.
+
+## The projects
+
+| Project | What it is |
+|---|---|
+| [`memorysmithapp-chat-frontend`](memorysmithapp-chat-frontend) | The page, React and Vite |
+| [`memorysmithapp-chat-backend`](memorysmithapp-chat-backend) | The API, Hono on Lambda |
+| [`memorysmithapp-chat-infra`](memorysmithapp-chat-infra) | The CDK of both environments and of the account, and the smoke of a delivery |
+
+How they are delivered, and what is deployed by hand once, is in [`docs/ARCHITECTURE.md` §5](docs/ARCHITECTURE.md#5-operation).
 
 ## Repository settings
 

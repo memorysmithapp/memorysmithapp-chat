@@ -1,0 +1,110 @@
+/**
+ * The two environments of the chat, staging and production, in the account and
+ * the region of MemorySmith (ADR-002), each paired with the MemorySmith
+ * environment of the same name (ADR-003).
+ *
+ * The account and the region are read from cdk.json and never from the
+ * credentials, so the CDK refuses to deploy into any account but the one named
+ * there.
+ */
+
+export interface ContextReader {
+  tryGetContext(key: string): unknown;
+}
+
+export const ENVIRONMENT_NAMES = ['staging', 'production'] as const;
+export type EnvironmentName = (typeof ENVIRONMENT_NAMES)[number];
+
+export interface ChatEnvironment {
+  readonly name: EnvironmentName;
+  readonly account: string;
+  readonly region: string;
+  /** Where the chat answers: its page, and its API under `/api` (ADR-004). */
+  readonly domainName: string;
+  /** The zone of MemorySmith the record is written in, as a record of the chat's own stack. */
+  readonly hostedZoneName: string;
+  readonly hostedZoneId: string;
+  /** The origin of the MemorySmith of the same environment, the only one the chat reaches. */
+  readonly memorysmith: string;
+}
+
+export interface Repository {
+  /** `owner/name`: the one repository whose runs may deliver. */
+  readonly name: string;
+  /** What the `sub` of its OIDC tokens starts with, ids included, as GitHub signs them. */
+  readonly subject: string;
+}
+
+/** The issuer of the tokens GitHub Actions signs. */
+export const GITHUB_ISSUER = 'token.actions.githubusercontent.com';
+
+/** The hosts of MemorySmith production, which no other environment may name. */
+export const MEMORYSMITH_PRODUCTION = 'memorysmith.app';
+
+const STACK_PREFIX = 'MemorysmithChat';
+
+/** The name of a stack of an environment, from the part it holds: `MemorysmithChatStagingApi`. */
+export function stackId(environment: EnvironmentName, part: string): string {
+  return `${STACK_PREFIX}${environment[0]!.toUpperCase()}${environment.slice(1)}${part}`;
+}
+
+/** The name of a stack of the account, which no environment owns: `MemorysmithChatGithubDelivery`. */
+export function accountStackId(part: string): string {
+  return `${STACK_PREFIX}${part}`;
+}
+
+const text = (value: unknown, key: string): string => {
+  if (typeof value !== 'string' || value.trim() === '') throw new Error(`cdk.json has no "${key}".`);
+  return value.trim();
+};
+
+/** The account and the region every stack is deployed to. */
+export function accountOf(node: ContextReader): { account: string; region: string } {
+  const account = text(node.tryGetContext('account'), 'account');
+  if (!/^\d{12}$/.test(account)) {
+    throw new Error(`cdk.json names "${account}" as the account, which is not an account id.`);
+  }
+  return { account, region: text(node.tryGetContext('region'), 'region') };
+}
+
+export function repositoryOf(node: ContextReader): Repository {
+  return {
+    name: text(node.tryGetContext('repository'), 'repository'),
+    subject: text(node.tryGetContext('repositorySubject'), 'repositorySubject'),
+  };
+}
+
+/**
+ * One environment, as cdk.json declares it. Staging never names a host of
+ * MemorySmith production: an environment reaches only its own (ADR-003).
+ */
+export function environmentOf(node: ContextReader, name: EnvironmentName): ChatEnvironment {
+  const all = node.tryGetContext('environments') as Record<string, Record<string, unknown>> | undefined;
+  const raw = all?.[name];
+  if (!raw) throw new Error(`cdk.json declares no environment "${name}".`);
+  const field = (key: string): string => text(raw[key], `environments.${name}.${key}`);
+  const memorysmith = field('memorysmith');
+  let host: string;
+  try {
+    const url = new URL(memorysmith);
+    if (url.protocol !== 'https:' || url.pathname !== '/' || url.search || url.hash) throw new Error();
+    host = url.host;
+  } catch {
+    throw new Error(`environments.${name}.memorysmith must be an https origin, not "${memorysmith}".`);
+  }
+  const isProduction = host === MEMORYSMITH_PRODUCTION;
+  if (name === 'production' && !isProduction) {
+    throw new Error(`The production of the chat pairs with MemorySmith production, not with ${host}.`);
+  }
+  if (name !== 'production' && (isProduction || !host.endsWith(`.${MEMORYSMITH_PRODUCTION}`))) {
+    throw new Error(`The ${name} of the chat pairs with the ${name} of MemorySmith, not with ${host}.`);
+  }
+  return {
+    name,
+    ...accountOf(node),
+    domainName: field('domainName'),
+    hostedZoneName: field('hostedZoneName'),
+    hostedZoneId: field('hostedZoneId'),
+    memorysmith: `https://${host}`,
+  };
+}

@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- The workspace of the chat: `memorysmithapp-chat-frontend` (a page in React that says which version an environment serves and which MemorySmith it pairs with), `memorysmithapp-chat-backend/apps/api` (an API on Lambda answering `/api/health`) and `memorysmithapp-chat-infra` (the CDK of both environments, `chat.stg.memorysmith.app` paired with MemorySmith staging and `chat.memorysmith.app` with production, one host each for the page and the API, the delivery roles per environment, the budgets of the chat, and the smoke); the workflow *Staging*, by hand; *Release* delivers production before it tags; *Quality* type-checks, tests, builds and synthesizes the projects and checks the direction between them (#5).
+
 ### Changed
 
 - The repository adopts `memorysmithapp-template` v0.5.4: `AGENTS.md`, `README.md` and `package.json` name `memorysmithapp-chat`; `docs/PRD.md` and `docs/ARCHITECTURE.md` keep their skeletons and the description of the parts kept; the version restarts at `0.1.0` and the changelog names this repository (#1).

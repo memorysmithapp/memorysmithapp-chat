@@ -1,11 +1,14 @@
-# The checks of what the documents promise about themselves and the version (scripts/quality.mjs),
-# and their tests. The job is named Quality, the status check the ruleset `main` requires.
+# The checks of what the documents promise about themselves, the version and the direction between
+# the projects (scripts/quality.mjs), and their tests; then the type checks, the tests and the
+# builds of the frontend, the backend and the infrastructure. The job is named Quality, the status
+# check the ruleset `main` requires.
 name: Quality
 
 on:
   pull_request:
   push:
-    branches: [main]
+    # A cycle's branch is checked on every push, before its single pull request exists.
+    branches: [main, 'release/**']
 
 permissions:
   contents: read
@@ -21,11 +24,22 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: 24
-          # No dependency to cache, and pnpm is not on the PATH until Corepack is enabled.
+          # pnpm is not on the PATH until Corepack is enabled, so setup-node cannot cache its store.
           package-manager-cache: false
       - name: Enable the pnpm pinned in package.json
         run: corepack enable
-      - name: Check the documents and the version
+      - name: Check the documents, the version and the direction between the projects
         run: pnpm run quality
       - name: Test the checks
         run: pnpm test
+      - name: Install the workspace
+        run: pnpm install --frozen-lockfile
+      - name: Type-check the packages
+        run: pnpm typecheck
+      - name: Test the packages
+        run: pnpm test:packages
+      - name: Build the page
+        run: pnpm -C memorysmithapp-chat-frontend build
+      # With the build in place, as a delivery synthesizes it, the function bundled, and no AWS credentials.
+      - name: Synthesize the infrastructure
+        run: pnpm -C memorysmithapp-chat-infra synth

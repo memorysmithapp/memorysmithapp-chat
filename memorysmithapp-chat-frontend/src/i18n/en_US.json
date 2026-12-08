@@ -1,0 +1,10 @@
+{
+  "title": "MemorySmith Chat",
+  "lead": "A standard assistant over Amazon Bedrock, integrated with MemorySmith.",
+  "notYet": "Nothing to do here yet: this page only says which version the environment serves.",
+  "environment": "Environment",
+  "version": "Version",
+  "memorysmith": "MemorySmith",
+  "loading": "Loading…",
+  "failed": "This page could not read its configuration: {{reason}}"
+}

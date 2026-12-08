@@ -1,0 +1,18 @@
+{
+  "name": "@memorysmithapp/chat-api",
+  "private": true,
+  "type": "module",
+  "description": "The API of MemorySmith Chat: one Lambda function behind the distribution of each environment, under /api.",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "hono": "^4.9.0"
+  },
+  "devDependencies": {
+    "@types/node": "24.13.3",
+    "typescript": "5.7.3",
+    "vitest": "3.2.7"
+  }
+}

@@ -65,6 +65,8 @@ One line each; the reason lives where the link points.
 - **INV-03** `main` changes only through a pull request, merged by a maintainer ([mechanism](docs/ARCHITECTURE.md#inv-03-main-changes-only-through-a-pull-request)).
 - **INV-04** Only the release workflow writes a tag, and a version names one commit ([mechanism](docs/ARCHITECTURE.md#inv-04-only-the-release-workflow-writes-a-tag)).
 - **INV-05** The documents keep their form: the changelog's format, links and anchors that resolve, no version footers ([mechanism](docs/ARCHITECTURE.md#inv-05-the-documents-keep-their-form)).
+- **INV-06** Each environment of the chat reaches only the MemorySmith environment of the same name: staging to staging, production to production ([mechanism](docs/ARCHITECTURE.md#inv-06-each-environment-reaches-only-the-memorysmith-of-the-same-name)).
+- **INV-07** The projects reference each other in one direction: the infrastructure references the frontend and the backend, and nothing references the infrastructure ([mechanism](docs/ARCHITECTURE.md#inv-07-the-projects-reference-each-other-in-one-direction)).
 
 ## 6. Verified commands
 
@@ -73,8 +75,13 @@ Each command with the directory it runs in, what it does, and the date somebody 
 | Command | Run in | What it does | Last verified |
 |---|---|---|---|
 | `scripts/setup-repo.sh <owner>/<repo> "<description>" <topic>[,<topic>...]` | The root | Applies the description, topics, merge options, wiki and discussions off, the ruleset `main`, write for the teams `maintainers` and `contributors`, and the branch protection of `main`; idempotent | 2026-12-08, at this repository's creation: it created the ruleset, both teams' write and the branch protection, and a second run changed nothing; run again the same day with the description restated (#3), it changed only the description |
-| `pnpm run quality` | The root | Runs the checks of the workflow *Quality* ([SDLC §8](docs/SDLC.md#8-tests-and-review)); exit 1 and the failing lines when one fails | 2026-12-08 |
+| `pnpm run quality` | The root | Runs the checks of `scripts/quality.mjs` the workflow *Quality* starts with ([SDLC §8](docs/SDLC.md#8-tests-and-review)); exit 1 and the failing lines when one fails | 2026-12-08 |
 | `pnpm test` | The root | Runs the tests of the checks, each against a deliberate violation | 2026-12-08 |
+| `pnpm install` | The root | Installs the workspace: the frontend, the backend and the infrastructure | 2026-12-08 |
+| `pnpm typecheck` | The root | Type-checks every project | 2026-12-08 |
+| `pnpm test:packages` | The root | Runs the tests of every project: the page, the API, and the synth assertions of every stack | 2026-12-08 |
+| `pnpm -C memorysmithapp-chat-frontend build` | The root | Builds the page into `memorysmithapp-chat-frontend/dist/` | 2026-12-08 |
+| `pnpm -C memorysmithapp-chat-infra synth` | The root | Synthesizes every stack of both environments and of the account into `cdk.out/`, bundling the function; needs no AWS credential | 2026-12-08 |
 
 ## 7. Before calling something done
 

@@ -17,7 +17,7 @@ import {
   repositoryFromRemote,
 } from './lib/changelog.mjs';
 
-const IGNORED_DIRECTORIES = new Set(['.git', 'node_modules', 'dist', 'coverage']);
+const IGNORED_DIRECTORIES = new Set(['.git', 'node_modules', 'dist', 'coverage', 'cdk.out']);
 // Paths from the root that are skipped whole: the worktrees Claude Code creates, each a full copy
 // of the repository.
 const IGNORED_PATHS = new Set(['.claude/worktrees']);
@@ -254,6 +254,67 @@ export function checkChangelogRepository(root, repository) {
   return [`CHANGELOG.md: the links at the foot name ${linked}, not ${repository}; rewrite them for this repository; a repository created from memorysmithapp-template rewrites them when it is adopted`];
 }
 
+// 7. The direction between the projects is single: the infrastructure references the frontend and
+// the backend, and nothing references the infrastructure; the frontend and the backend reference
+// neither each other nor the infrastructure. Read from the imports of every source file of each
+// project, by relative path and by package name.
+export const PROJECTS = {
+  'memorysmithapp-chat-frontend': [],
+  'memorysmithapp-chat-backend': [],
+  'memorysmithapp-chat-infra': ['memorysmithapp-chat-frontend', 'memorysmithapp-chat-backend'],
+};
+const SOURCE = /\.(?:[cm]?[jt]s|tsx|jsx)$/;
+const IMPORTS = /(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s+|\brequire\s*\(\s*)(['"])([^'"\n]+)\1/g;
+
+function filesUnder(root, directory, keep) {
+  const files = [];
+  if (!existsSync(join(root, directory))) return files;
+  for (const entry of readdirSync(join(root, directory), { withFileTypes: true })) {
+    const path = `${directory}/${entry.name}`;
+    if (entry.isDirectory()) {
+      if (!IGNORED_DIRECTORIES.has(entry.name)) files.push(...filesUnder(root, path, keep));
+    } else if (keep(entry.name)) {
+      files.push(path);
+    }
+  }
+  return files;
+}
+
+function projectOf(path) {
+  return Object.keys(PROJECTS).find((project) => path === project || path.startsWith(`${project}/`));
+}
+
+export function checkDirection(root) {
+  const packages = new Map();
+  for (const project of Object.keys(PROJECTS)) {
+    for (const manifest of filesUnder(root, project, (name) => name === 'package.json')) {
+      const { name } = JSON.parse(readText(root, manifest));
+      if (name) packages.set(name, project);
+    }
+  }
+  const problems = [];
+  for (const [project, allowed] of Object.entries(PROJECTS)) {
+    for (const file of filesUnder(root, project, (name) => SOURCE.test(name))) {
+      const text = readText(root, file);
+      for (const match of text.matchAll(IMPORTS)) {
+        const specifier = match[2];
+        let target;
+        if (specifier.startsWith('.')) {
+          target = projectOf(relative(root, resolve(root, dirname(file), specifier)).split(sep).join('/'));
+        } else {
+          const name = specifier.startsWith('@') ? specifier.split('/').slice(0, 2).join('/') : specifier.split('/')[0];
+          target = packages.get(name);
+        }
+        if (target && target !== project && !allowed.includes(target)) {
+          const line = text.slice(0, match.index).split('\n').length;
+          problems.push(`${file}:${line}: ${project} imports "${specifier}" from ${target}; ${allowed.length ? `it may reference only ${allowed.join(' and ')}` : 'it may reference no other project'}`);
+        }
+      }
+    }
+  }
+  return problems;
+}
+
 export function runChecks(root, branch = currentBranch(root), repository = currentRepository(root)) {
   return [
     { name: 'The version has one home and agrees with CHANGELOG.md', problems: checkVersion(root, branch) },
@@ -262,6 +323,7 @@ export function runChecks(root, branch = currentBranch(root), repository = curre
     { name: 'Relative links and anchors resolve', problems: checkLinks(root) },
     { name: 'No document carries a version footer', problems: checkFooters(root) },
     { name: 'CHANGELOG.md links to this repository', problems: checkChangelogRepository(root, repository) },
+    { name: 'The projects reference each other in one direction', problems: checkDirection(root) },
   ];
 }
 

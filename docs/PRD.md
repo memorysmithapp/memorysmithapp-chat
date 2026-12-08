@@ -22,7 +22,7 @@ A person reaches MemorySmith from an assistant today by installing its MCP serve
 
 ## 3. Goals and scope
 
-**Today the repository delivers no product:** it holds the documents the product is built by and the checks that keep them true (*observed*). What its first version holds is the milestone [`v0.1.0`](https://github.com/memorysmithapp/memorysmithapp-chat/milestone/1) and its issues, never this section.
+**Today the repository holds an empty chat:** a page and an API that say which version an environment serves and which MemorySmith it pairs with, and nothing a person can use yet (*observed*). What its first version holds is the milestone [`v0.1.0`](https://github.com/memorysmithapp/memorysmithapp-chat/milestone/1) and its issues, never this section.
 
 The chat is deliberately **not** (*declared*):
 

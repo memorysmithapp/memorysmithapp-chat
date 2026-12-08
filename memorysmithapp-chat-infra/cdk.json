@@ -1,0 +1,28 @@
+{
+  "app": "npx tsx bin/app.ts",
+  "context": {
+    "@aws-cdk/core:checkSecretUsage": true,
+    "@aws-cdk/aws-iam:minimizePolicies": true,
+    "@aws-cdk/core:validateSnapshotRemovalPolicy": true,
+    "@aws-cdk/core:enablePartitionLiterals": true,
+    "@aws-cdk/core:defaultCrossStackReferences": "strong",
+    "account": "364362227104",
+    "region": "us-east-1",
+    "environments": {
+      "staging": {
+        "domainName": "chat.stg.memorysmith.app",
+        "hostedZoneName": "stg.memorysmith.app",
+        "hostedZoneId": "Z07999273FVWE6U5B5811",
+        "memorysmith": "https://stg.memorysmith.app"
+      },
+      "production": {
+        "domainName": "chat.memorysmith.app",
+        "hostedZoneName": "memorysmith.app",
+        "hostedZoneId": "Z1003210YHFJUFXNHOVX",
+        "memorysmith": "https://memorysmith.app"
+      }
+    },
+    "repository": "memorysmithapp/memorysmithapp-chat",
+    "repositorySubject": "repo:memorysmithapp@311768902/memorysmithapp-chat@1488562676"
+  }
+}

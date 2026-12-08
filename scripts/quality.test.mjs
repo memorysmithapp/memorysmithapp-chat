@@ -11,6 +11,7 @@ import {
   checkChangelog,
   checkChangelogRepository,
   checkClaude,
+  checkDirection,
   checkFooters,
   checkLinks,
   checkVersion,
@@ -228,6 +229,42 @@ describe('6. CHANGELOG.md links to this repository', () => {
 
   test('fails when it cannot tell which repository it runs in', () => {
     assert.match(checkChangelogRepository(repository(), null)[0], /cannot tell which repository/);
+  });
+});
+
+describe('7. the projects reference each other in one direction', () => {
+  const projects = {
+    'memorysmithapp-chat-frontend/package.json': '{"name":"@memorysmithapp/chat-frontend"}',
+    'memorysmithapp-chat-backend/apps/api/package.json': '{"name":"@memorysmithapp/chat-api"}',
+    'memorysmithapp-chat-infra/package.json': '{"name":"@memorysmithapp/chat-infra"}',
+    'memorysmithapp-chat-frontend/src/main.tsx': "import { App } from './App';\n",
+    'memorysmithapp-chat-backend/apps/api/src/app.ts': "import { Hono } from 'hono';\n",
+    'memorysmithapp-chat-infra/stacks/api.stack.ts':
+      "import type { Construct } from 'constructs';\nimport root from '../../package.json' with { type: 'json' };\nconst entry = '../memorysmithapp-chat-backend/apps/api/src/handler.ts';\n",
+  };
+
+  test('passes when the infrastructure only references the others', () => {
+    assert.deepEqual(checkDirection(repository(projects)), []);
+  });
+
+  test('fails when the backend imports the frontend by path', () => {
+    const root = repository({ ...projects, 'memorysmithapp-chat-backend/apps/api/src/x.ts': "\nimport { App } from '../../../../memorysmithapp-chat-frontend/src/App';\n" });
+    assert.match(checkDirection(root)[0], /x\.ts:2: memorysmithapp-chat-backend imports .* from memorysmithapp-chat-frontend; it may reference no other project/);
+  });
+
+  test('fails when the frontend imports the backend by package', () => {
+    const root = repository({ ...projects, 'memorysmithapp-chat-frontend/src/x.ts': "export * from '@memorysmithapp/chat-api/src/app';\n" });
+    assert.match(checkDirection(root)[0], /memorysmithapp-chat-frontend imports "@memorysmithapp\/chat-api\/src\/app" from memorysmithapp-chat-backend/);
+  });
+
+  test('fails when anything imports the infrastructure', () => {
+    const root = repository({ ...projects, 'memorysmithapp-chat-backend/apps/api/src/x.ts': "const s = await import('@memorysmithapp/chat-infra');\n" });
+    assert.equal(checkDirection(root).length, 1);
+  });
+
+  test('skips what is built or installed', () => {
+    const root = repository({ ...projects, 'memorysmithapp-chat-frontend/node_modules/y/index.js': "require('@memorysmithapp/chat-infra');\n" });
+    assert.deepEqual(checkDirection(root), []);
   });
 });
 

@@ -1,0 +1,24 @@
+{
+  "name": "@memorysmithapp/chat-infra",
+  "private": true,
+  "type": "module",
+  "description": "All CDK for MemorySmith Chat: its hosting, its API, its release, the roles that deliver it and its budgets, and the smoke that closes a delivery.",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "synth": "cdk synth --quiet",
+    "test": "vitest run",
+    "smoke": "tsx commands/smoke.ts"
+  },
+  "dependencies": {
+    "aws-cdk-lib": "2.275.0",
+    "constructs": "10.8.1"
+  },
+  "devDependencies": {
+    "@types/node": "24.13.3",
+    "aws-cdk": "2.1148.0",
+    "esbuild": "^0.25.9",
+    "tsx": "4.23.12",
+    "typescript": "5.7.3",
+    "vitest": "3.2.7"
+  }
+}

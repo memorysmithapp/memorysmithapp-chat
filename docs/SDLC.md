@@ -189,9 +189,9 @@ The format of the main repository, with its scope indicators and its examples of
 
 **A green suite is necessary, not sufficient.** Before a change is called done it is exercised the way a person would use it: a document is read where it is rendered and its links followed, a script is run against a real target, a workflow is watched running. What was exercised is written in the PR's *Staging validation*.
 
-**Delivering is the owner's decision.** A workflow that delivers a branch to staging, or to any other environment, is dispatched only on the owner's go-ahead in the session, and a go-ahead to implement is not one to deliver: the owner may be holding the environment for a reason of their own, such as a release of another repository that has to go with it. Pushing a branch, which runs its CI, needs no go-ahead.
+**Delivering is the owner's decision.** A workflow that delivers a branch to staging, or to any other environment, is dispatched only on the owner's go-ahead in the session, and a go-ahead to implement is not one to deliver: the owner may be holding the environment for a reason of their own, such as a release of another repository that has to go with it. Here that is the workflow *Staging*, run by hand on a branch; running *Release* by hand on a tag, which delivers that version to production again ([§11](#11-rollback)); and deploying a stack by hand with `cdk deploy` ([`ARCHITECTURE.md` §5](ARCHITECTURE.md#5-operation)). The merge to `main` that delivers production through *Release* is already a maintainer's ([§1](#1-the-life-cycle-of-a-change)). Pushing a branch, which runs its CI, needs no go-ahead.
 
-**What CI checks.** The workflow *Quality* runs on every pull request and every push to `main`, and the ruleset of `main` requires it. It runs `pnpm run quality`, which checks that:
+**What CI checks.** The workflow *Quality* runs on every pull request and every push to `main` or to a `release/` branch, and the ruleset of `main` requires it. It runs `pnpm run quality`, which checks that:
 
 1. the root `package.json` has a SemVer `version`, and `CHANGELOG.md` has it as its latest released section, or the branch is `release/vX.Y.Z` bumping to it, or, before the first cut, it is `0.1.0`;
 2. `CHANGELOG.md` keeps the Keep a Changelog format: `[Unreleased]` on top, dated versions in descending order, its six categories only, a compare link at the foot for every section;
@@ -199,8 +199,9 @@ The format of the main repository, with its scope indicators and its examples of
 4. every relative link and anchor of every Markdown file resolves;
 5. no document carries a version footer ("Last revised", "Internal development document" and the like);
 6. every GitHub link at the foot of `CHANGELOG.md` names the repository the check runs in;
+7. the projects reference each other in one direction: the infrastructure references the frontend and the backend, and nothing references the infrastructure;
 
-and `pnpm test`, the tests that make each check fail on a deliberate violation. Both run locally the same way ([`AGENTS.md` §6](../AGENTS.md#6-verified-commands)).
+and `pnpm test`, the tests that make each check fail on a deliberate violation; then it installs the workspace and runs `pnpm typecheck`, `pnpm test:packages`, the build of the page and the synthesis of every stack. Every step runs locally the same way ([`AGENTS.md` §6](../AGENTS.md#6-verified-commands)).
 
 **A maintainer reviews and merges** every pull request to `main`, and the merge is the review: no approval is required, and no review is requested by a file, since who may merge is the branch protection's ([§1](#1-the-life-cycle-of-a-change)). A contributor's cycle reaches `main` only by a maintainer's merge.
 
@@ -233,6 +234,8 @@ The bump flow, in this order:
    5. otherwise it writes the **annotated** tag `vX.Y.Z` on the merged commit and creates the GitHub Release `vX.Y.Z` with the notes of that section;
    6. after the Release, it closes the milestone `vX.Y.Z`. A milestone that still holds an open issue or pull request stays open, and the run summary names each one; a version with no milestone is not an error, and the summary says so. Neither fails the release.
 
+**This repository delivers production in the same run**, before the tag ([`ARCHITECTURE.md` §5](ARCHITECTURE.md#5-operation)). When the decision is anything but nothing, the job *Deliver production* builds the page, deploys the API, the hosting and the release of production to AWS and runs the smoke, and the tag, the Release and the milestone come only after it succeeded. A delivery that fails leaves the version untagged and is run again from the Actions tab once the cause is fixed.
+
 Every push to `main` runs the workflow, and only the push that carries a cut version's section with no tag yet releases anything; a push that releases nothing closes no milestone. A run that failed is run again from the Actions tab once the cause is fixed; a tag that already names the merged commit is left as it is, a Release that is missing is created, and the milestone is closed on that run too, so running it again is safe and finishes what the failed run left.
 
 **A repository that publishes to npm** adds to this flow the publish of the cut version, from the workflow that releases it, through npm trusted publishing; its packages declare `"publishConfig": { "access": "public" }`, and every package not meant to be published declares `"private": true`. Why both fields are required is in [`ARCHITECTURE.md` §4](ARCHITECTURE.md#4-integrations) (npm).
@@ -243,7 +246,9 @@ When a cycle is cut, every issue delivered in it is closed already ([§5](#5-whe
 
 A released version that turns out wrong is **never undone by moving or deleting its tag**: a version names one commit, and somebody may have taken it already.
 
-For a repository that ships no deployable, as this one, the correction is a **new patch version**: the fix enters `[Unreleased]` under `Fixed` on the `release/vX.Y.Z` of that patch version, committed there or brought there from a `fix/` branch ([§3](#3-branches)), and is cut and released by the flow of [§10](#10-release). A repository that deploys extends this section with how it returns production to the previous version while the fix travels.
+This repository ships a deployable, production. While the fix travels, production returns to the previous version by running the workflow *Release* by hand, from the Actions tab, on the tag `vX.Y.Z` of that version: the run finds the tag on its own commit and delivers it again, writing no tag. A run by hand on anything but a tag is refused. Production then serves the previous version until the patch version is released, which delivers it. Before the first version is released there is no tag to return to.
+
+The correction is a **new patch version**: the fix enters `[Unreleased]` under `Fixed` on the `release/vX.Y.Z` of that patch version, committed there or brought there from a `fix/` branch ([§3](#3-branches)), and is cut and released by the flow of [§10](#10-release).
 
 **A fix of a released version while a cycle is open** becomes a patch version of its own when the released version is wrong in a way a person meets before the open cycle is cut; otherwise it enters the open cycle under `Fixed`. The criterion is the owner's, and the go-ahead says which. The patch is the `release/vX.Y.Z` of that patch version, created from `main`; once it is merged, the open cycle's branch brings `main` in ([§3](#3-branches)), so that its `package.json` and `CHANGELOG.md` keep the released patch.
 
