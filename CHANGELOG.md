@@ -28,4 +28,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - The repository adopts `memorysmithapp-template` v0.5.4: `AGENTS.md`, `README.md` and `package.json` name `memorysmithapp-chat`; `docs/PRD.md` and `docs/ARCHITECTURE.md` keep their skeletons and the description of the parts kept; the version restarts at `0.1.0` and the changelog names this repository (#1).
 - The purpose is restated as a standard assistant over Amazon Bedrock, integrated with MemorySmith and governed by each person's chat subscription, in `AGENTS.md`, `README.md`, `package.json`, `docs/PRD.md` and the GitHub description; `docs/PRD.md` states the problem, the audience, the scope, the principles and the ubiquitous language (#3).
 
+### Fixed
+
+- The failure of a run no longer vanishes from the conversation when the run ends: it is kept after the person's message and left out of what a model receives, and a message refused before its run goes back to the composer with the failure beside it; RN-CHAT-004 (#18).
+
 [unreleased]: https://github.com/memorysmithapp/memorysmithapp-chat/commits/main

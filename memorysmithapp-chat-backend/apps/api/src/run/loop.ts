@@ -98,6 +98,11 @@ export function normalize(messages: readonly Message[]): Message[] {
   return out;
 }
 
+/** The kept messages a model receives: a failure kept to show the person is not part of the conversation (RN-CHAT-004). */
+export function historyOf(stored: readonly StoredMessage[]): Message[] {
+  return stored.filter((message) => !message.meta?.['error']).map(messageOf);
+}
+
 export function messageOf(stored: StoredMessage): Message {
   return { role: stored.role, content: stored.content.map((block) => block as ContentBlock) };
 }
@@ -170,8 +175,12 @@ export async function run(input: RunInput, deps: RunDeps): Promise<RunOutcome> {
   const rootPolicy: SubagentPolicy | null = input.agent?.subagents ?? null;
   let conversation = input.conversation;
 
-  const emitError = (code: string, message: string, depth: number, delegation: string | null) =>
+  /** The failure of the conversation's own level, kept after the person's message (RN-CHAT-004). */
+  let failure: { code: string; message: string } | null = null;
+  const emitError = (code: string, message: string, depth: number, delegation: string | null) => {
+    if (depth === 0) failure = { code, message };
     deps.emit({ type: 'error', code, message, depth, delegation });
+  };
 
   const model = modelOf(input.model);
   if (!model || !mayUse(input.subscription, input.model) || (input.agent && !input.agent.models.includes(input.model))) {
@@ -454,7 +463,7 @@ export async function run(input: RunInput, deps: RunDeps): Promise<RunOutcome> {
   }
   deps.emit({ type: 'context', sections, depth: 0, delegation: null });
 
-  const history = (await deps.data.messages(conversation.id)).map(messageOf);
+  const history = historyOf(await deps.data.messages(conversation.id));
   const blocks: ContentBlock[] = [];
   for (const [index, attachment] of readable.slice(0, 5).entries()) {
     const bytes = await deps.reader.read(attachment);
@@ -485,6 +494,10 @@ export async function run(input: RunInput, deps: RunDeps): Promise<RunOutcome> {
       conversation = await deps.data.appendMessages(conversation, added);
     },
   });
+  const shown = failure as { code: string; message: string } | null;
+  if (shown && (outcome.reason === 'error' || outcome.reason === 'refused')) {
+    await deps.data.appendMessages(conversation, [{ role: 'assistant', content: [{ text: shown.message }], at: now().toISOString(), meta: { error: shown.code } }]);
+  }
   conversation = (await deps.data.conversation(conversation.id)) ?? conversation;
   return { stopReason: outcome.reason, conversation, costUsd: budget.spent };
 }

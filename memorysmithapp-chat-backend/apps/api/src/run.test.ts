@@ -16,7 +16,7 @@ async function send(w: Awaited<ReturnType<typeof world>>, id: string, text: stri
   return { response, events: await eventsOf(response) };
 }
 
-describe('a conversation with a model (RN-CHAT-001 to RN-CHAT-003)', () => {
+describe('a conversation with a model (RN-CHAT-001 to RN-CHAT-004)', () => {
   it('streams the answer as it is written, and keeps the history', async () => {
     const model = new ScriptedModel([
       [{ type: 'text', text: 'Hel' }, { type: 'text', text: 'lo' }, { type: 'stop', reason: 'end_turn' }, usage()],
@@ -76,6 +76,25 @@ describe('a conversation with a model (RN-CHAT-001 to RN-CHAT-003)', () => {
     const { events } = await send(w, await conversationIn(w), 'Hi', 'amazon.nova-pro');
     expect(events.find((e) => e.event === 'error')!.data['code']).toBe('model_not_allowed');
     expect(model.calls).toHaveLength(0);
+    // Refused before the run: nothing is kept, and the page gives the message back (RN-CHAT-004).
+    const { messages } = (await (await w.as(`/api/conversations/${(events[0]!.data['conversation'] as Body[string])['id']}`)).json()) as { messages: unknown[] };
+    expect(messages).toHaveLength(0);
+  });
+
+  it('keeps the failure of a run after the person message, and gives it to no model (RN-CHAT-004)', async () => {
+    const error = Object.assign(new Error('is not available for this account'), { name: 'AccessDeniedException' });
+    const model = new ScriptedModel([error, answer('ok')]);
+    const w = await world({ model });
+    const id = await conversationIn(w);
+    const { events } = await send(w, id, 'Hi');
+    const shown = events.find((e) => e.event === 'error')!.data;
+    const { messages } = (await (await w.as(`/api/conversations/${id}`)).json()) as { messages: { role: string; content: { text: string }[]; meta?: Record<string, unknown> }[] };
+    expect(messages.map((m) => m.role)).toEqual(['user', 'assistant']);
+    expect(messages[1]).toMatchObject({ content: [{ text: shown['message'] }], meta: { error: 'model_unavailable' } });
+    await send(w, id, 'Again');
+    // The next call receives both messages of the person, and not the failure.
+    expect(model.calls[1]!.messages.map((m) => m.role)).toEqual(['user']);
+    expect(JSON.stringify(model.calls[1]!.messages)).not.toContain(String(shown['message']));
   });
 });
 

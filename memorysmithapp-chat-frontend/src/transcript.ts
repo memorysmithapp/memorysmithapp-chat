@@ -27,7 +27,9 @@ export function itemsOf(messages: readonly StoredMessage[]): Item[] {
   for (const message of messages) {
     for (const block of message.content) {
       if ('text' in block) {
-        if (message.meta?.['guardrail']) items.push({ kind: 'guardrail', text: block.text });
+        // A failure of a run, kept after the person's message so it stays in the conversation (RN-CHAT-004).
+        if (typeof message.meta?.['error'] === 'string') items.push({ kind: 'error', code: message.meta['error'], message: block.text });
+        else if (message.meta?.['guardrail']) items.push({ kind: 'guardrail', text: block.text });
         else if (message.role === 'user') items.push({ kind: 'user', text: block.text });
         else items.push({ kind: 'assistant', text: block.text, ...(typeof message.meta?.['model'] === 'string' ? { model: message.meta['model'] } : {}) });
       } else if ('toolUse' in block) {

@@ -119,6 +119,7 @@ Codes are append-only: never renumbered, never reused. A rule that stops holding
 - **RN-CHAT-001** The person picks a model their subscription, and their agent definition if any, allows; the answer streams as it is written, and the conversation keeps its history.
 - **RN-CHAT-002** What a run does is kept step by step, so a run that fails or is stopped keeps the messages and tool calls it already made.
 - **RN-CHAT-003** A Bedrock failure is shown in words a person understands, by its kind: too many requests, the model not enabled, the conversation too long for the model, Bedrock unavailable, or another failure.
+- **RN-CHAT-004** A run that fails after the person's message is kept keeps its failure after that message, so the conversation still shows it after the run ends and after signing in again; the failure is never given to a model as part of the conversation. A run refused before it keeps the message keeps nothing: the message goes back to where the person wrote it, with the failure shown beside it.
 
 ### MemorySmith tools
 
@@ -179,7 +180,7 @@ The tests of `memorysmithapp-chat-backend/apps/api` hold each rule against a fak
 | RN-AUTH-001 to RN-AUTH-003 | `src/app.test.ts`: the client metadata document, the sign-in and its callback, sign-out, a token of another issuer, an expired token, a refresh; on staging: a person signs in and out |
 | RN-SUB-001 to RN-SUB-004 | `src/app.test.ts`: the refusals and the entitlement; `memorysmithapp-chat-tools/src/commands.test.ts`: the commands and the reports; `test/api.test.ts`: the API may only read the subscriptions |
 | RN-STO-001 to RN-STO-004 | `src/storage.test.ts`: projects, conversations, an upload past the quota refused before any byte is stored, a file a model cannot read, deletions giving back their room |
-| RN-CHAT-001 to RN-CHAT-003, RN-USE-001, RN-USE-002 | `src/run.test.ts`: streaming, metering, the quota, the words of each failure; on staging: a conversation with an enabled model |
+| RN-CHAT-001 to RN-CHAT-004, RN-USE-001, RN-USE-002 | `src/run.test.ts`: streaming, metering, the quota, the words of each failure, a failure kept and left out of the history; `src/transcript.test.ts` of the page: a kept failure shown; on staging: a conversation with an enabled model, and one with a model not enabled |
 | RN-USE-003 | `src/app.test.ts` and `memorysmithapp-chat-tools/src/commands.test.ts`: the reports |
 | RN-MCP-001 to RN-MCP-004, RN-CTX-001 to RN-CTX-004 | `src/run.test.ts`: the tools listed live, a tool error, the stop, the order of the context and what is not kept |
 | RN-GRD-001, RN-GRD-002 | `src/run.test.ts`: the guarded message, a call refused with no guardrail, an intervention; `test/api.test.ts`: the guardrail and its version declared and given to the function |

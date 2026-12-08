@@ -12,6 +12,17 @@ describe('the transcript of a conversation', () => {
     expect(items[2]).toMatchObject({ result: { text: 'found', isError: false }, delegation: { agent: 'Reader', model: 'amazon.nova-micro' } });
   });
 
+  it('shows a kept failure of a run as an error, after the person message (RN-CHAT-004)', () => {
+    const items = itemsOf([
+      { role: 'user', content: [{ text: 'Hi' }], at: '' },
+      { role: 'assistant', content: [{ text: 'The model is not enabled.' }], at: '', meta: { error: 'model_unavailable' } },
+    ]);
+    expect(items).toEqual([
+      { kind: 'user', text: 'Hi' },
+      { kind: 'error', code: 'model_unavailable', message: 'The model is not enabled.' },
+    ]);
+  });
+
   it('builds a run as it streams, a subagent inside its delegation', () => {
     const items: Item[] = [];
     const events = [

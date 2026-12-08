@@ -124,6 +124,7 @@ export interface Conversation {
   readonly profile: string | null;
   readonly model: string;
   readonly costUsd: number;
+  readonly messageCount: number;
   readonly updatedAt: string;
 }
 

@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { api, dollars, stream, type Conversation, type StoredMessage } from '../api';
 import { apply, itemsOf, type Item } from '../transcript';
 import { Attachments } from './Attachments';
-import { ItemView } from './ItemView';
+import { errorTextOf, ItemView } from './ItemView';
 import type { WorkspaceData } from './Workspace';
 
 interface Section {
@@ -53,27 +53,40 @@ export function ConversationView({ id, data, send: initial }: { id: string; data
       setRunning(state);
       let live: Item[] = [...items, { kind: 'user', text: message }];
       setItems(live);
+      // A run refused before it keeps the message keeps nothing: the message goes back to the composer, and its failure stays shown (RN-CHAT-004).
+      let before: number | null = null;
+      let after: number | null = null;
+      let failure = '';
       try {
         for await (const event of stream(`/api/conversations/${id}/messages`, { text: message, ...(model ? { model } : {}) }, controller.signal)) {
           if (event.event === 'run') {
             state.runId = String(event.data['runId']);
+            before = (event.data['conversation'] as Conversation).messageCount;
             setRunning({ ...state });
           } else if (event.event === 'context' && !event.data['delegation']) {
             setSections(event.data['sections'] as Section[]);
-          } else if (event.event !== 'done') {
+          } else if (event.event === 'done') {
+            after = (event.data['conversation'] as Conversation).messageCount;
+          } else {
+            if (event.event === 'error' && !event.data['delegation']) failure = errorTextOf(t, String(event.data['code']), String(event.data['message']));
             live = apply(structuredClone(live), event);
             setItems(live);
           }
         }
-      } catch (failure) {
-        if (!controller.signal.aborted) setError(failure instanceof Error ? failure.message : String(failure));
+      } catch (thrown) {
+        if (!controller.signal.aborted) failure = thrown instanceof Error ? thrown.message : String(thrown);
       } finally {
         setRunning(null);
+        const kept = before !== null && after !== null && after > before;
+        if (!kept && !controller.signal.aborted) {
+          setText((current) => current || message);
+          if (failure) setError(failure);
+        }
         await load();
         await data.refresh();
       }
     },
-    [id, items, model, running, load, data],
+    [id, items, model, running, load, data, t],
   );
 
   useEffect(() => {

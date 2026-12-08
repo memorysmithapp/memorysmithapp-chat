@@ -14,6 +14,11 @@ const ERROR_CODES = new Set([
   'storage_quota',
 ]);
 
+/** A failure in the person's language; the quota and the budgets say their amounts and dates themselves. */
+export function errorTextOf(t: (key: string) => string, code: string, message: string): string {
+  return ERROR_CODES.has(code) ? t(`errors.${code}`) : message;
+}
+
 /** One item of a transcript: a message, a tool call with its result, a delegation with its subagent's work. */
 export function ItemView({ item }: { item: Item }) {
   const { t } = useTranslation();
@@ -34,10 +39,9 @@ export function ItemView({ item }: { item: Item }) {
     );
   }
   if (item.kind === 'error') {
-    // The quota and the budgets say their amounts and dates themselves.
     return (
       <div className="notice error" role="alert">
-        {ERROR_CODES.has(item.code) ? t(`errors.${item.code}`) : item.message}
+        {errorTextOf(t, item.code, item.message)}
       </div>
     );
   }
