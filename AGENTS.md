@@ -83,6 +83,8 @@ Each command with the directory it runs in, what it does, and the date somebody 
 | `pnpm test:packages` | The root | Runs the tests of every project: the page, the API, and the synth assertions of every stack | 2026-12-08 |
 | `pnpm -C memorysmithapp-chat-frontend build` | The root | Builds the page into `memorysmithapp-chat-frontend/dist/` | 2026-12-08 |
 | `pnpm -C memorysmithapp-chat-infra memorysmith-ready --environment <staging\|production>` | The root | Checks that the MemorySmith of the environment is serving, as the guard of a deploy does; exit 1 and the problems when it is not | 2026-12-08: both environments serving; a host that does not answer refused |
+| `pnpm -C memorysmithapp-chat-infra exec cdk deploy MemorysmithChatGithubDelivery` and `… MemorysmithChatBudgets --parameters MemorysmithChatBudgets:AlarmEmail=<address>` | The root, with administrator credentials (`AWS_PROFILE=memorysmith.app`) | Deploys by hand the delivery roles and the budgets of the chat ([ARCHITECTURE §5](docs/ARCHITECTURE.md#5-operation)) | 2026-12-08: both created |
+| `pnpm -C memorysmithapp-chat-infra smoke --environment <staging\|production> --commit <sha>` | The root | Reads what the chat's host serves and compares it with the delivery; exit 1 after five minutes of disagreement | 2026-12-08, in the first run of *Staging* |
 | `pnpm -C memorysmithapp-chat-infra synth` | The root | Synthesizes every stack of both environments and of the account into `cdk.out/`, bundling the function; needs no AWS credential | 2026-12-08 |
 
 ## 7. Before calling something done
