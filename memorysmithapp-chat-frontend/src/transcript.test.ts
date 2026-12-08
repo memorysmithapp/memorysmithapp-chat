@@ -1,0 +1,36 @@
+import { describe, expect, it } from 'vitest';
+import { apply, itemsOf, type Item } from './transcript';
+
+describe('the transcript of a conversation', () => {
+  it('pairs each kept tool call with its result, and keeps a delegation it made', () => {
+    const items = itemsOf([
+      { role: 'user', content: [{ text: 'Hi' }], at: '' },
+      { role: 'assistant', content: [{ text: 'Let me look.' }, { toolUse: { toolUseId: 't1', name: 'delegate_to_agent', input: { agent: 'Reader' } } }], at: '', meta: { model: 'amazon.nova-lite' } },
+      { role: 'user', content: [{ toolResult: { toolUseId: 't1', content: [{ text: 'found' }], status: 'success' } }], at: '', meta: { t1: { agent: 'Reader', model: 'amazon.nova-micro', costUsd: 0.01 } } },
+    ]);
+    expect(items.map((i) => i.kind)).toEqual(['user', 'assistant', 'tool']);
+    expect(items[2]).toMatchObject({ result: { text: 'found', isError: false }, delegation: { agent: 'Reader', model: 'amazon.nova-micro' } });
+  });
+
+  it('builds a run as it streams, a subagent inside its delegation', () => {
+    const items: Item[] = [];
+    const events = [
+      { event: 'text', data: { text: 'Wor', depth: 0, delegation: null } },
+      { event: 'text', data: { text: 'king', depth: 0, delegation: null } },
+      { event: 'tool_call', data: { id: 'd1', name: 'delegate_to_agent', input: {}, depth: 0, delegation: null } },
+      { event: 'delegation', data: { id: 'd1', agent: 'Reader', model: 'amazon.nova-micro', task: 'read', depth: 1 } },
+      { event: 'tool_call', data: { id: 'x', name: 'read_note', input: {}, depth: 1, delegation: 'd1' } },
+      { event: 'tool_result', data: { id: 'x', text: 'note', isError: false, depth: 1, delegation: 'd1' } },
+      { event: 'text', data: { text: 'Summary', depth: 1, delegation: 'd1' } },
+      { event: 'usage', data: { costUsd: 0.002, depth: 1, delegation: 'd1' } },
+      { event: 'tool_result', data: { id: 'd1', text: 'Summary', isError: false, depth: 0, delegation: null } },
+      { event: 'guardrail', data: { message: 'Blocked', depth: 0, delegation: null } },
+    ];
+    for (const event of events) apply(items, event);
+    expect(items[0]).toEqual({ kind: 'assistant', text: 'Working' });
+    const delegation = items[1]!.kind === 'tool' ? items[1]!.delegation : undefined;
+    expect(delegation?.items.map((i) => i.kind)).toEqual(['tool', 'assistant']);
+    expect(delegation?.costUsd).toBeCloseTo(0.002);
+    expect(items.at(-1)).toEqual({ kind: 'guardrail', text: 'Blocked' });
+  });
+});

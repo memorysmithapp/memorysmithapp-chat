@@ -5,6 +5,8 @@
  */
 
 export interface Expected {
+  /** Where the chat answers, which its client id names. */
+  readonly chatOrigin?: string;
   readonly environment: string;
   readonly version: string;
   readonly commit: string;
@@ -14,6 +16,8 @@ export interface Expected {
 export interface SurfaceAnswers {
   readonly page: { readonly status: number; readonly body: unknown };
   readonly api: { readonly status: number; readonly body: unknown; readonly version: string | null };
+  /** The client metadata document MemorySmith reads before it signs anyone in to the chat (ADR-007). */
+  readonly client?: { readonly status: number; readonly body: unknown };
 }
 
 const FIELDS = ['environment', 'version', 'commit', 'memorysmith'] as const;
@@ -37,6 +41,12 @@ export function smokeProblems(expected: Expected, answers: SurfaceAnswers): stri
   compare('/api/health', answers.api.status, answers.api.body);
   if (answers.api.status === 200 && answers.api.version !== expected.version) {
     problems.push(`/api/health carries the version header ${JSON.stringify(answers.api.version)}.`);
+  }
+  if (answers.client) {
+    const url = `${expected.chatOrigin}/api/oauth/client.json`;
+    const body = (typeof answers.client.body === 'object' && answers.client.body !== null ? answers.client.body : {}) as Record<string, unknown>;
+    if (answers.client.status !== 200) problems.push(`/api/oauth/client.json answered ${answers.client.status}.`);
+    else if (body['client_id'] !== url) problems.push(`/api/oauth/client.json names the client ${JSON.stringify(body['client_id'])}, not its own URL.`);
   }
   return problems;
 }

@@ -30,10 +30,23 @@ describe('what the chat owns in the account', () => {
   });
 
   it('creates no hosted zone, OIDC provider or user pool of its own', () => {
-    for (const template of [staging.hosting, production.hosting, staging.api, production.api, delivery, budgets]) {
+    for (const template of [staging.hosting, production.hosting, staging.api, production.api, staging.data, production.data, delivery, budgets]) {
       template.resourceCountIs('AWS::Route53::HostedZone', 0);
       template.resourceCountIs('AWS::IAM::OIDCProvider', 0);
       template.resourceCountIs('AWS::Cognito::UserPool', 0);
     }
+  });
+
+  it('accepts in each environment only the tokens of the MemorySmith of the same name (INV-06)', () => {
+    const variables = (template: typeof staging.api) =>
+      (Object.values(template.findResources('AWS::Lambda::Function')).find((f) => JSON.stringify(f).includes('CHAT_ENVIRONMENT')) as {
+        Properties: { Environment: { Variables: Record<string, unknown> } };
+      });
+    const stagingVars = variables(staging.api).Properties.Environment.Variables;
+    const productionVars = variables(production.api).Properties.Environment.Variables;
+    expect(stagingVars['MEMORYSMITH_MCP_ORIGIN']).toBe('https://mcp.stg.memorysmith.app');
+    expect(productionVars['MEMORYSMITH_MCP_ORIGIN']).toBe('https://mcp.memorysmith.app');
+    expect(stagingVars['MEMORYSMITH_TOKEN_ISSUER']).not.toBe(productionVars['MEMORYSMITH_TOKEN_ISSUER']);
+    expect(stagingVars['MEMORYSMITH_TOKEN_CLIENT_ID']).not.toBe(productionVars['MEMORYSMITH_TOKEN_CLIENT_ID']);
   });
 });

@@ -12,7 +12,8 @@
     "quality": "node scripts/quality.mjs",
     "test": "node --test \"scripts/**/*.test.mjs\"",
     "typecheck": "pnpm -r typecheck",
-    "test:packages": "pnpm -r test"
+    "test:packages": "pnpm -r test",
+    "tools": "pnpm -C memorysmithapp-chat-tools exec tsx src/main.ts"
   },
   "packageManager": "pnpm@12.11.2"
 }

@@ -241,9 +241,11 @@ describe('7. the projects reference each other in one direction', () => {
     'memorysmithapp-chat-backend/apps/api/src/app.ts': "import { Hono } from 'hono';\n",
     'memorysmithapp-chat-infra/stacks/api.stack.ts':
       "import type { Construct } from 'constructs';\nimport root from '../../package.json' with { type: 'json' };\nconst entry = '../memorysmithapp-chat-backend/apps/api/src/handler.ts';\n",
+    'memorysmithapp-chat-tools/package.json': '{"name":"@memorysmithapp/chat-tools"}',
+    'memorysmithapp-chat-tools/src/main.ts': "import { CATALOG } from '../../memorysmithapp-chat-backend/apps/api/src/domain/catalog.js';\n",
   };
 
-  test('passes when the infrastructure only references the others', () => {
+  test('passes when the infrastructure and the tools only reference what they may', () => {
     assert.deepEqual(checkDirection(repository(projects)), []);
   });
 
@@ -260,6 +262,13 @@ describe('7. the projects reference each other in one direction', () => {
   test('fails when anything imports the infrastructure', () => {
     const root = repository({ ...projects, 'memorysmithapp-chat-backend/apps/api/src/x.ts': "const s = await import('@memorysmithapp/chat-infra');\n" });
     assert.equal(checkDirection(root).length, 1);
+  });
+
+  test('fails when the tools import the infrastructure, or the backend imports the tools', () => {
+    const tools = repository({ ...projects, 'memorysmithapp-chat-tools/src/x.ts': "import { DataStack } from '../../memorysmithapp-chat-infra/stacks/data.stack';\n" });
+    assert.match(checkDirection(tools)[0], /memorysmithapp-chat-tools imports .* from memorysmithapp-chat-infra/);
+    const backend = repository({ ...projects, 'memorysmithapp-chat-backend/apps/api/src/x.ts': "import '@memorysmithapp/chat-tools';\n" });
+    assert.match(checkDirection(backend)[0], /memorysmithapp-chat-backend imports "@memorysmithapp\/chat-tools" from memorysmithapp-chat-tools/);
   });
 
   test('skips what is built or installed', () => {

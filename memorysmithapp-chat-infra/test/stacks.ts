@@ -23,6 +23,7 @@ export function synth(options: { context?: Record<string, unknown>; dist?: strin
   const app = new App({ context: { ...cdk.context, commit: 'abc1234', ...options.context } });
   const stacks = declareStacks(app, options.dist ? { dist: options.dist } : {});
   const of = (name: 'staging' | 'production') => ({
+    data: Template.fromStack(stacks.environments[name].data),
     api: Template.fromStack(stacks.environments[name].api),
     hosting: Template.fromStack(stacks.environments[name].hosting),
     release: Template.fromStack(stacks.environments[name].release),

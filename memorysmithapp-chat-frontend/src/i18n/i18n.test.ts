@@ -1,3 +1,5 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { LANGUAGES, languageOf } from './index';
 
@@ -12,7 +14,21 @@ describe('the languages of the page', () => {
     expect(languageOf(browser)).toBe(language);
   });
 
+  const keysOf = (tree: object, prefix = ''): string[] =>
+    Object.entries(tree).flatMap(([key, value]) =>
+      typeof value === 'object' && value !== null ? keysOf(value, `${prefix}${key}.`) : [`${prefix}${key}`],
+    );
+
   it('has every key in both languages', () => {
-    expect(Object.keys(LANGUAGES.pt_BR).sort()).toEqual(Object.keys(LANGUAGES.en_US).sort());
+    expect(keysOf(LANGUAGES.pt_BR).sort()).toEqual(keysOf(LANGUAGES.en_US).sort());
+  });
+
+  it('has every key the page asks for', () => {
+    const root = join(__dirname, '..');
+    const sources = ['App.tsx', ...readdirSync(join(root, 'components')).map((f) => join('components', f))];
+    const keys = new Set(keysOf(LANGUAGES.en_US));
+    const asked = sources.flatMap((file) => [...readFileSync(join(root, file), 'utf8').matchAll(/\bt\('([a-zA-Z_.]+)'/g)].map((m) => m[1]!));
+    expect(asked.length).toBeGreaterThan(50);
+    expect(asked.filter((key) => !keys.has(key))).toEqual([]);
   });
 });

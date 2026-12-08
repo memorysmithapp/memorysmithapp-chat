@@ -57,4 +57,14 @@ describe('the environments of the chat', () => {
     expect(stackId('production', 'Hosting')).toBe('MemorysmithChatProductionHosting');
     expect(accountStackId('GithubDelivery')).toBe('MemorysmithChatGithubDelivery');
   });
+
+  it('refuse to sign in through another MemorySmith than the environment pairs with', () => {
+    expect(() => environmentOf(reader({ staging: { memorysmithMcp: 'https://mcp.memorysmith.app' } }), 'staging')).toThrow(
+      'signs in through https://mcp.stg.memorysmith.app',
+    );
+  });
+
+  it('refuse a user pool of another region', () => {
+    expect(() => environmentOf(reader({ staging: { memorysmithUserPoolId: 'eu-west-1_abc' } }), 'staging')).toThrow('is not a user pool of us-east-1');
+  });
 });

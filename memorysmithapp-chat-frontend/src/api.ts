@@ -1,0 +1,210 @@
+/**
+ * The page's one way to the API, under `/api` on its own host.
+ *
+ * Every request that sends a body carries the SHA-256 of it in
+ * `x-amz-content-sha256`: the distribution signs the request to the function
+ * URL with its Origin Access Control, and Lambda checks the body against it.
+ * Every request that changes something carries `x-memorysmith-chat: 1`, which
+ * a page of another site cannot send. The session is an HttpOnly cookie the
+ * page never reads.
+ */
+
+export const REQUEST_HEADER = 'x-memorysmith-chat';
+
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: string,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+export async function sha256Hex(text: string): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+async function requestOf(path: string, method: string, body?: unknown, signal?: AbortSignal): Promise<Response> {
+  const headers: Record<string, string> = { accept: 'application/json' };
+  const text = body === undefined ? '' : JSON.stringify(body);
+  if (method !== 'GET') {
+    headers[REQUEST_HEADER] = '1';
+    headers['x-amz-content-sha256'] = await sha256Hex(text);
+    if (body !== undefined) headers['content-type'] = 'application/json';
+  }
+  return fetch(path, { method, headers, credentials: 'same-origin', ...(body !== undefined ? { body: text } : {}), ...(signal ? { signal } : {}) });
+}
+
+async function failureOf(response: Response): Promise<ApiError> {
+  let code = 'error';
+  let message = `The API answered ${response.status}.`;
+  try {
+    const body = (await response.json()) as { error?: string; message?: string };
+    code = body.error ?? code;
+    message = body.message ?? message;
+  } catch {
+    // An answer that is not JSON keeps the status as its message.
+  }
+  return new ApiError(response.status, code, message);
+}
+
+export async function api<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
+  const response = await requestOf(path, method, body);
+  if (!response.ok) throw await failureOf(response);
+  return (await response.json()) as T;
+}
+
+export interface StreamEvent {
+  readonly event: string;
+  readonly data: Record<string, unknown>;
+}
+
+/** Posts, and reads the answer as server-sent events, one at a time, as they arrive. */
+export async function* stream(path: string, body: unknown, signal: AbortSignal): AsyncGenerator<StreamEvent> {
+  const response = await requestOf(path, 'POST', body, signal);
+  if (!response.ok || !response.body) throw await failureOf(response);
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    let end: number;
+    while ((end = buffer.indexOf('\n\n')) >= 0) {
+      const chunk = buffer.slice(0, end);
+      buffer = buffer.slice(end + 2);
+      const event = /^event: ?(.*)$/m.exec(chunk)?.[1];
+      const data = /^data: ?(.*)$/m.exec(chunk)?.[1];
+      if (event && data) yield { event, data: JSON.parse(data) as Record<string, unknown> };
+    }
+  }
+}
+
+// ---- What the API answers ----------------------------------------------------
+
+export interface CatalogEntry {
+  readonly id: string;
+  readonly name: string;
+  readonly provider: string;
+  readonly documents?: boolean;
+  readonly images?: boolean;
+}
+
+export interface SubscriptionSummary {
+  readonly status: string;
+  readonly models: CatalogEntry[];
+  readonly storage: { readonly usedBytes: number; readonly quotaBytes: number };
+  readonly usage: { readonly month: string; readonly costUsd: number; readonly quotaUsd: number; readonly renewsOn: string };
+  readonly subagents: { readonly maxDepth: number; readonly maxConcurrent: number };
+}
+
+export interface Me {
+  readonly email: string;
+  readonly environment: string;
+  readonly memorysmith: string;
+  readonly subscription: SubscriptionSummary | null;
+  readonly refusal: { readonly code: string; readonly message: string } | null;
+}
+
+export interface Project {
+  readonly id: string;
+  readonly name: string;
+  readonly instructions: string;
+}
+
+export interface Conversation {
+  readonly id: string;
+  readonly title: string;
+  readonly projectId: string | null;
+  readonly agentId: string | null;
+  readonly notebook: string | null;
+  readonly profile: string | null;
+  readonly model: string;
+  readonly costUsd: number;
+  readonly updatedAt: string;
+}
+
+export type Block =
+  | { readonly text: string }
+  | { readonly toolUse: { readonly toolUseId: string; readonly name: string; readonly input: unknown } }
+  | { readonly toolResult: { readonly toolUseId: string; readonly content: readonly { readonly text: string }[]; readonly status: string } };
+
+export interface StoredMessage {
+  readonly role: 'user' | 'assistant';
+  readonly content: readonly Block[];
+  readonly at: string;
+  readonly meta?: Record<string, unknown>;
+}
+
+export interface Attachment {
+  readonly id: string;
+  readonly name: string;
+  readonly size: number;
+  readonly kind: string;
+  readonly state: 'pending' | 'ready';
+}
+
+export interface SubagentPolicy {
+  readonly agents: string[];
+  readonly maxDepth: number;
+  readonly maxConcurrent: number;
+  readonly budgetUsd: number;
+}
+
+export interface Agent {
+  readonly id: string;
+  readonly name: string;
+  readonly description: string;
+  readonly profile: { readonly notebook: string; readonly name: string } | null;
+  readonly models: string[];
+  readonly tools: string[] | null;
+  readonly budgetUsd: number | null;
+  readonly subagents: SubagentPolicy | null;
+}
+
+export interface Totals {
+  readonly costUsd: number;
+  readonly inputTokens: number;
+  readonly outputTokens: number;
+  readonly calls: number;
+}
+
+export interface UsageReport {
+  readonly month: string;
+  readonly quotaUsd: number;
+  readonly renewsOn: string;
+  readonly total: Totals;
+  readonly byModel: Record<string, Totals>;
+  readonly byConversation: Record<string, { costUsd: number; calls: number }>;
+}
+
+/** Sends a file straight to S3 with the presigned POST the API signed, then tells the API it arrived. */
+export async function upload(file: File, owner: { projectId?: string; conversationId?: string }): Promise<Attachment> {
+  const { attachment, upload: target } = await api<{ attachment: Attachment; upload: { url: string; fields: Record<string, string> } }>(
+    '/api/attachments',
+    'POST',
+    { name: file.name, size: file.size, ...owner },
+  );
+  const form = new FormData();
+  for (const [key, value] of Object.entries(target.fields)) form.append(key, value);
+  form.append('file', file);
+  const sent = await fetch(target.url, { method: 'POST', body: form });
+  if (!sent.ok) throw new ApiError(sent.status, 'upload_failed', 'The file could not be sent.');
+  return (await api<{ attachment: Attachment }>(`/api/attachments/${attachment.id}/complete`, 'POST')).attachment;
+}
+
+export const dollars = (value: number) => `US$ ${value < 0.01 && value > 0 ? value.toFixed(4) : value.toFixed(2)}`;
+
+export function size(bytes: number): string {
+  const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+  let value = bytes;
+  let unit = 0;
+  while (value >= 1024 && unit < units.length - 1) {
+    value /= 1024;
+    unit += 1;
+  }
+  return `${Number.isInteger(value) ? value : value.toFixed(1)} ${units[unit]}`;
+}

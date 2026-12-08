@@ -22,7 +22,15 @@ A person reaches MemorySmith from an assistant today by installing its MCP serve
 
 ## 3. Goals and scope
 
-**Today the repository holds an empty chat:** a page and an API that say which version an environment serves and which MemorySmith it pairs with, and nothing a person can use yet (*observed*). What its first version holds is the milestone [`v0.1.0`](https://github.com/memorysmithapp/memorysmithapp-chat/milestone/1) and its issues, never this section.
+The chat delivers, in each environment and against the MemorySmith of the same name:
+
+- **Sign-in with the MemorySmith account**, the chat being a connector of MemorySmith's MCP server ([RN-AUTH](#sign-in)).
+- **Chat subscriptions**, granted and changed by the owner from the command line, which set the models, the storage quota, the usage quota and the subagent caps of each person ([RN-SUB](#subscriptions)).
+- **Projects, conversations and attachments**, kept by the chat within the storage quota ([RN-STO](#storage)).
+- **Conversations with Bedrock models**, streamed as they are written ([RN-CHAT](#conversations)), with the MemorySmith tools of the MCP server ([RN-MCP](#memorysmith-tools)), opened inside a notebook and an agent profile ([RN-CTX](#context-from-memorysmith)), under a guardrail ([RN-GRD](#guardrail)) and metered against the usage quota ([RN-USE](#usage)).
+- **Agent definitions** whose policy the chat enforces ([RN-AGT](#agent-definitions)), and **subagents** within that policy ([RN-DEL](#subagents)).
+
+What changes next is the milestones and issues of the repository, never this section.
 
 The chat is deliberately **not** (*declared*):
 
@@ -61,18 +69,118 @@ The chat is deliberately **not** (*declared*):
 
 ## 6. Journeys
 
-*Instruction: the paths a member of the audience follows through the product, step by step.*
+### The owner grants a subscription
+
+1. The person signs in to MemorySmith of the environment once, so that their account exists there.
+2. The owner runs `pnpm tools onboard --environment <name> --email <address> --status <trial|active> --models <ids> --storage <size> --usage <US$>` ([`ARCHITECTURE.md` §5](ARCHITECTURE.md#5-operation)); `pnpm tools models` lists the identifiers of the catalog.
+3. Later changes go through `pnpm tools subscription set`; `pnpm tools report subscriptions` and `pnpm tools report usage` show what each subscription holds and spends.
+
+### The person works in a conversation
+
+1. The person opens the chat's host and signs in with their MemorySmith account; MemorySmith asks them to authorize the chat as a connector.
+2. Without an admitted subscription, the page says why and whom to ask ([RN-SUB-002](#subscriptions)).
+3. They start a conversation: in a project or not, under an agent definition or inside a notebook and one of its agent profiles, on a model their subscription allows, with a first message.
+4. The answer streams as it is written; each MemorySmith tool call and each delegation appears in the conversation, collapsed, with its arguments and result; *What the model was given* shows the context assembled from MemorySmith.
+5. They may stop a run, change the model between messages, attach files to the conversation, rename or delete it.
+
+### The person organizes their work
+
+1. They create a project with a name and instructions every conversation of it reads.
+2. They attach files to the project, which its conversations' models read.
+3. They write agent definitions: models, tools, budget and subagents, within their subscription.
+4. They read their usage per month, per model and per conversation, and the storage they have left, in the sidebar and on the page *Usage*.
 
 ## 7. Features and rules
 
-*Instruction: what the product provides, as business rules with codes `RN-{AREA}-{NNN}`.*
-
 Codes are append-only: never renumbered, never reused. A rule that stops holding stays on its own line, marked **Removed** with the version and the reason.
+
+### Sign-in
+
+- **RN-AUTH-001** A person signs in to the chat with their account of the MemorySmith of the same environment, by OAuth with PKCE, the chat being a connector of MemorySmith's MCP server; signing out ends the chat's session.
+- **RN-AUTH-002** The API answers only a person signed in with a token MemorySmith of its own environment issued to the chat, unexpired; with no token, an expired one or one of the other environment, it answers 401.
+- **RN-AUTH-003** The person's tokens stay in the chat's API, never in the browser, which holds only an opaque cookie; a session lasts at most 30 days, and the access token is renewed with the refresh token MemorySmith gave.
+
+### Subscriptions
+
+- **RN-SUB-001** A chat subscription belongs to one MemorySmith account in one environment, and only the owner grants or changes it, with `pnpm tools`; nothing a person sends changes it.
+- **RN-SUB-002** A person with no subscription, or a suspended or canceled one, is refused with a message that says why and whom to ask; a subscription in `trial` or `active` admits them.
+- **RN-SUB-003** The entitlement names models of the chat's catalog; a model outside it is neither listed to the person nor accepted from them.
+- **RN-SUB-004** The owner sees, per subscription, its status, entitlement, quotas, storage used and usage of the month, and never its conversations.
+
+### Storage
+
+- **RN-STO-001** The storage quota counts the bytes of the subscription's messages and attachments; a message is refused while the storage is full.
+- **RN-STO-002** An upload past the storage quota is refused before its bytes are stored: its room is taken first and the upload may carry exactly the size declared; an upload that does not finish in 15 minutes gives its room back.
+- **RN-STO-003** An attachment is a document (PDF, Word, Excel, CSV, HTML, text, Markdown; at most 4.5 MB) or an image (PNG, JPEG, GIF, WebP; at most 3.75 MB), of one project or one conversation, at most five each; a model reads those of its conversation and of its project that it can read, and is told which it cannot.
+- **RN-STO-004** A project has a name and instructions; deleting an attachment, a conversation (with its messages and attachments) or a project (with its conversations and attachments) destroys its data and gives its room back.
+
+### Conversations
+
+- **RN-CHAT-001** The person picks a model their subscription, and their agent definition if any, allows; the answer streams as it is written, and the conversation keeps its history.
+- **RN-CHAT-002** What a run does is kept step by step, so a run that fails or is stopped keeps the messages and tool calls it already made.
+- **RN-CHAT-003** A Bedrock failure is shown in words a person understands, by its kind: too many requests, the model not enabled, the conversation too long for the model, Bedrock unavailable, or another failure.
+
+### MemorySmith tools
+
+- **RN-MCP-001** The model is offered the tools of the MemorySmith MCP server as the server lists them at the start of every run, so a tool the server adds appears with no change to the chat.
+- **RN-MCP-002** Each tool call shows in the conversation with its name, arguments and result, collapsed until opened.
+- **RN-MCP-003** A tool that fails returns its error to the model as the tool's result, and the run goes on.
+- **RN-MCP-004** The person can stop a run at any point; it stops before its next model call or tool call.
+
+### Context from MemorySmith
+
+- **RN-CTX-001** The system prompt is assembled in this order: the chat's preamble (who the assistant works for, on which model, today's date); the instructions of the MCP server; `whoami`; the notebook's context, when the conversation opens inside a notebook; the agent profile and the instruction to work as it, when it has one; the project's instructions; the policy of its agent definition. The person's messages follow it. Skills are not in it: the model reads one with `get_skill` when a task needs it.
+- **RN-CTX-002** The chat keeps nothing of MemorySmith: guidance, profiles and skills are read at the start of each run, and what a run read of them is kept in the history only as a note that it was read.
+- **RN-CTX-003** A conversation opened with an agent profile works as it: the profile is in its context, and every Work session it opens names it.
+- **RN-CTX-004** The person sees what the model was given, section by section, in the conversation.
+
+### Guardrail
+
+- **RN-GRD-001** Every model call, of every model and every subagent, goes through the guardrail of the environment, which filters hate, insults, sexual content, violence and misconduct in both directions and prompt attacks in the person's message; the chat refuses to make a call without it.
+- **RN-GRD-002** An intervention of the guardrail is shown as such, with its message, not as a model error, and is kept in the conversation.
+
+### Usage
+
+- **RN-USE-001** Every model call records, under the subscription, its model, its input, output and cache tokens, its guardrail units and its cost estimated from the catalog's prices; it counts in the calendar month of UTC it was made in.
+- **RN-USE-002** The usage quota is held before a call is made: a call that could pass what is left of the month is refused, or its answer limited to what is left, with a message that says the quota and the date it renews, the first day of the next month.
+- **RN-USE-003** The person sees the usage of a month per model and per conversation; the owner sees tokens and cost per subscription and per model with `pnpm tools report usage`.
+
+### Agent definitions
+
+- **RN-AGT-001** A person writes agent definitions: a name, what it is for, optionally a MemorySmith agent profile (a notebook and a name), the models it runs on, the MemorySmith tools it may call (or all), a budget per conversation (or none), and the subagents it may delegate to.
+- **RN-AGT-002** A policy narrows the subscription and never widens it: its models are in the entitlement, and its subagent depth and concurrency within the subscription's caps.
+- **RN-AGT-003** A conversation under an agent definition runs only on its models, is offered only its tools, has any other tool call refused as a tool error, and stops at its budget, saying so.
+- **RN-AGT-004** The policy in force is shown in the conversation and given to the model.
+
+### Subagents
+
+- **RN-DEL-001** A model delegates only through the tool `delegate_to_agent`, offered only to an agent whose policy names subagents, and only to the agent definitions that policy names.
+- **RN-DEL-002** A delegation goes no deeper, and a turn starts no more subagents, than both the policy of the conversation's agent and the subscription allow; a subscription with depth 0 allows none.
+- **RN-DEL-003** A subagent runs on a model its own definition and the subscription allow, under the same guardrail and usage quota, and the subagents of a run share the budget the policy gives them.
+- **RN-DEL-004** A delegation the policy refuses reaches the model as a tool error; each delegation shows in the conversation with its agent, its model, its work and its cost, and its calls count in the usage like any other.
 
 ## 8. Quality requirements
 
-*Instruction: the measurable qualities the product holds, each with its threshold.*
+| Quality | Threshold |
+|---|---|
+| **Isolation** | No request reads or writes data of a subscription other than the one its token resolves to ([INV-09](ARCHITECTURE.md#inv-09-every-key-of-the-data-starts-with-the-subscription)) |
+| **Governed calls** | 100% of model calls carry the guardrail ([INV-10](ARCHITECTURE.md#inv-10-every-model-call-carries-the-guardrail)) |
+| **Quota overrun** | A month ends past the usage quota by at most the cost of one call's estimate error, never by a call made after the quota was reached |
+| **Streaming** | The first words of an answer reach the page as the model writes them, with no wait for the whole answer |
+| **Length of a run** | A run lasts at most 15 minutes, 25 model calls for the conversation and 15 for each subagent |
+| **Languages** | The page speaks American English and Brazilian Portuguese, every text in both |
 
 ## 9. Acceptance criteria
 
-*Instruction: how each rule is checked, by its code.*
+The tests of `memorysmithapp-chat-backend/apps/api` hold each rule against a fake MemorySmith, a scripted model and an in-memory table, and the synth assertions of `memorysmithapp-chat-infra` hold what the stacks declare; a check on staging is done by a person using it.
+
+| Rules | Checked by |
+|---|---|
+| RN-AUTH-001 to RN-AUTH-003 | `src/app.test.ts`: the client metadata document, the sign-in and its callback, sign-out, a token of another issuer, an expired token, a refresh; on staging: a person signs in and out |
+| RN-SUB-001 to RN-SUB-004 | `src/app.test.ts`: the refusals and the entitlement; `memorysmithapp-chat-tools/src/commands.test.ts`: the commands and the reports; `test/api.test.ts`: the API may only read the subscriptions |
+| RN-STO-001 to RN-STO-004 | `src/storage.test.ts`: projects, conversations, an upload past the quota refused before any byte is stored, a file a model cannot read, deletions giving back their room |
+| RN-CHAT-001 to RN-CHAT-003, RN-USE-001, RN-USE-002 | `src/run.test.ts`: streaming, metering, the quota, the words of each failure; on staging: a conversation with an enabled model |
+| RN-USE-003 | `src/app.test.ts` and `memorysmithapp-chat-tools/src/commands.test.ts`: the reports |
+| RN-MCP-001 to RN-MCP-004, RN-CTX-001 to RN-CTX-004 | `src/run.test.ts`: the tools listed live, a tool error, the stop, the order of the context and what is not kept |
+| RN-GRD-001, RN-GRD-002 | `src/run.test.ts`: the guarded message, a call refused with no guardrail, an intervention; `test/api.test.ts`: the guardrail and its version declared and given to the function |
+| RN-AGT-001 to RN-AGT-004, RN-DEL-001 to RN-DEL-004 | `src/domain.test.ts` and `src/run.test.ts`: a policy within the subscription, a tool or a model excluded, the budget, a delegation allowed and refused, its depth and its cost |

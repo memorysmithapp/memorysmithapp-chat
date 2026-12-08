@@ -201,7 +201,7 @@ The format of the main repository, with its scope indicators and its examples of
 4. every relative link and anchor of every Markdown file resolves;
 5. no document carries a version footer ("Last revised", "Internal development document" and the like);
 6. every GitHub link at the foot of `CHANGELOG.md` names the repository the check runs in;
-7. the projects reference each other in one direction: the infrastructure references the frontend and the backend, and nothing references the infrastructure;
+7. the projects reference each other in one direction: the infrastructure references the frontend and the backend, the tools reference the backend, and nothing references the infrastructure or the tools;
 
 and `pnpm test`, the tests that make each check fail on a deliberate violation; then it installs the workspace and runs `pnpm typecheck`, `pnpm test:packages`, the build of the page and the synthesis of every stack. Every step runs locally the same way ([`AGENTS.md` §6](../AGENTS.md#6-verified-commands)).
 

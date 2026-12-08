@@ -42,4 +42,13 @@ describe('the smoke of a delivery', () => {
       '/api/health carries the version header null.',
     ]);
   });
+
+  it('names a client metadata document that does not name its own URL', () => {
+    const withOrigin = { ...expected, chatOrigin: 'https://chat.stg.memorysmith.app' };
+    const url = 'https://chat.stg.memorysmith.app/api/oauth/client.json';
+    expect(smokeProblems(withOrigin, served({ client: { status: 200, body: { client_id: url } } }))).toEqual([]);
+    expect(smokeProblems(withOrigin, served({ client: { status: 200, body: { client_id: 'https://other' } } }))).toEqual([
+      '/api/oauth/client.json names the client "https://other", not its own URL.',
+    ]);
+  });
 });

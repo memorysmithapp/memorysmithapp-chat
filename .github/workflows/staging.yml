@@ -44,10 +44,10 @@ jobs:
           aws-region: us-east-1
           role-session-name: chat-staging-${{ github.run_id }}
       # The stacks of staging only: the delivery roles and the budgets are deployed by hand, never by a run.
-      - name: Deploy the API, the hosting and the release of staging
+      - name: Deploy the data, the API, the hosting and the release of staging
         run: >-
           pnpm -C memorysmithapp-chat-infra exec cdk deploy
-          MemorysmithChatStagingApi MemorysmithChatStagingHosting MemorysmithChatStagingRelease
+          MemorysmithChatStagingData MemorysmithChatStagingApi MemorysmithChatStagingHosting MemorysmithChatStagingRelease
           --require-approval never -c commit="$GITHUB_SHA"
       - name: Smoke
         run: pnpm -C memorysmithapp-chat-infra smoke --environment staging --commit "$GITHUB_SHA"

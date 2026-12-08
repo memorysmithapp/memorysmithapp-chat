@@ -2,6 +2,7 @@ packages:
   - memorysmithapp-chat-frontend
   - memorysmithapp-chat-backend/apps/*
   - memorysmithapp-chat-infra
+  - memorysmithapp-chat-tools
 
 allowBuilds:
   # The bundler of Vite, of tsx and of the functions installs its native binary.

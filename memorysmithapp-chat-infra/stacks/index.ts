@@ -13,11 +13,13 @@ import {
 import { deploymentOf, tagDelivery, tagProject } from '../constructs/deployment.js';
 import { ApiStack } from './api.stack.js';
 import { BudgetsStack } from './budgets.stack.js';
+import { DataStack } from './data.stack.js';
 import { GithubDeliveryStack } from './github-delivery.stack.js';
 import { HostingStack } from './hosting.stack.js';
 import { ReleaseStack, pageConfigOf } from './release.stack.js';
 
 export interface EnvironmentStacks {
+  readonly data: DataStack;
   readonly api: ApiStack;
   readonly hosting: HostingStack;
   readonly release: ReleaseStack;
@@ -36,7 +38,8 @@ export function declareStacks(app: App, options: { dist?: string } = {}): Stacks
   const environments = {} as Record<EnvironmentName, EnvironmentStacks>;
   for (const name of ENVIRONMENT_NAMES) {
     const environment = environmentOf(app.node, name);
-    const api = new ApiStack(app, stackId(name, 'Api'), { env, environment, deployment });
+    const data = new DataStack(app, stackId(name, 'Data'), { env, environment });
+    const api = new ApiStack(app, stackId(name, 'Api'), { env, environment, deployment, data });
     const hosting = new HostingStack(app, stackId(name, 'Hosting'), {
       env,
       environment,
@@ -49,9 +52,9 @@ export function declareStacks(app: App, options: { dist?: string } = {}): Stacks
       config: pageConfigOf(environment, deployment),
       ...(options.dist ? { dist: options.dist } : {}),
     });
-    tagProject([api, hosting, release], name);
-    tagDelivery([api, hosting, release], deployment);
-    environments[name] = { api, hosting, release };
+    tagProject([data, api, hosting, release], name);
+    tagDelivery([data, api, hosting, release], deployment);
+    environments[name] = { data, api, hosting, release };
   }
 
   const delivery = new GithubDeliveryStack(app, accountStackId('GithubDelivery'), {

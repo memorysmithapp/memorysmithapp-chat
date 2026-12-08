@@ -80,10 +80,10 @@ jobs:
           aws-region: us-east-1
           role-session-name: chat-production-${{ github.run_id }}
       # The stacks of production only: the delivery roles and the budgets are deployed by hand, never by a run.
-      - name: Deploy the API, the hosting and the release of production
+      - name: Deploy the data, the API, the hosting and the release of production
         run: >-
           pnpm -C memorysmithapp-chat-infra exec cdk deploy
-          MemorysmithChatProductionApi MemorysmithChatProductionHosting MemorysmithChatProductionRelease
+          MemorysmithChatProductionData MemorysmithChatProductionApi MemorysmithChatProductionHosting MemorysmithChatProductionRelease
           --require-approval never -c commit="$GITHUB_SHA"
       - name: Smoke
         run: pnpm -C memorysmithapp-chat-infra smoke --environment production --commit "$GITHUB_SHA"

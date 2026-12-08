@@ -30,6 +30,10 @@ describe('the cost of the chat', () => {
     ];
     for (const [template, type] of [
       [env.api, 'AWS::Lambda::Function'],
+      [env.api, 'AWS::Bedrock::ApplicationInferenceProfile'],
+      [env.api, 'AWS::Bedrock::Guardrail'],
+      [env.data, 'AWS::DynamoDB::Table'],
+      [env.data, 'AWS::S3::Bucket'],
       [env.hosting, 'AWS::S3::Bucket'],
       [env.hosting, 'AWS::CloudFront::Distribution'],
       [env.release, 'AWS::Lambda::Function'],
@@ -40,8 +44,8 @@ describe('the cost of the chat', () => {
     }
   });
 
-  it('keeps every log group a month, tagged: the API and its guard, the emptying of the bucket, the release', () => {
-    for (const [template, count] of [[staging.api, 2], [staging.hosting, 1], [staging.release, 1]] as const) {
+  it('keeps every log group a month, tagged: the API and its guard, the emptying of the buckets, the release', () => {
+    for (const [template, count] of [[staging.api, 2], [staging.hosting, 1], [staging.release, 1], [staging.data, 1], [production.data, 0]] as const) {
       const groups = resourcesOf(template, 'AWS::Logs::LogGroup');
       expect(groups).toHaveLength(count);
       for (const group of groups) {

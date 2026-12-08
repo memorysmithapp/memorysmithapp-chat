@@ -26,6 +26,12 @@ export interface ChatEnvironment {
   readonly hostedZoneId: string;
   /** The origin of the MemorySmith of the same environment, the only one the chat reaches. */
   readonly memorysmith: string;
+  /** Its MCP server, which is also the authorization server the chat signs people in with (ADR-007). */
+  readonly memorysmithMcp: string;
+  /** The user pool of that MemorySmith, whose tokens the chat accepts and no other's. */
+  readonly memorysmithUserPoolId: string;
+  /** The client of the pool every token of MemorySmith's MCP server is issued to. */
+  readonly memorysmithTokenClientId: string;
 }
 
 export interface Repository {
@@ -99,6 +105,15 @@ export function environmentOf(node: ContextReader, name: EnvironmentName): ChatE
   if (name !== 'production' && (isProduction || !host.endsWith(`.${MEMORYSMITH_PRODUCTION}`))) {
     throw new Error(`The ${name} of the chat pairs with the ${name} of MemorySmith, not with ${host}.`);
   }
+  const memorysmithMcp = field('memorysmithMcp');
+  if (memorysmithMcp !== `https://mcp.${host}`) {
+    throw new Error(`The ${name} of the chat signs in through https://mcp.${host}, the MCP server of its own MemorySmith, not ${memorysmithMcp}.`);
+  }
+  const { region } = accountOf(node);
+  const memorysmithUserPoolId = field('memorysmithUserPoolId');
+  if (!new RegExp(`^${region}_[A-Za-z0-9]+$`).test(memorysmithUserPoolId)) {
+    throw new Error(`environments.${name}.memorysmithUserPoolId "${memorysmithUserPoolId}" is not a user pool of ${region}.`);
+  }
   return {
     name,
     ...accountOf(node),
@@ -106,5 +121,8 @@ export function environmentOf(node: ContextReader, name: EnvironmentName): ChatE
     hostedZoneName: field('hostedZoneName'),
     hostedZoneId: field('hostedZoneId'),
     memorysmith: `https://${host}`,
+    memorysmithMcp,
+    memorysmithUserPoolId,
+    memorysmithTokenClientId: field('memorysmithTokenClientId'),
   };
 }

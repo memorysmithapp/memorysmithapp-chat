@@ -255,13 +255,14 @@ export function checkChangelogRepository(root, repository) {
 }
 
 // 7. The direction between the projects is single: the infrastructure references the frontend and
-// the backend, and nothing references the infrastructure; the frontend and the backend reference
-// neither each other nor the infrastructure. Read from the imports of every source file of each
-// project, by relative path and by package name.
+// the backend, the owner's tools reference the backend, and nothing references the infrastructure or
+// the tools; the frontend and the backend reference neither each other nor anything else. Read from
+// the imports of every source file of each project, by relative path and by package name.
 export const PROJECTS = {
   'memorysmithapp-chat-frontend': [],
   'memorysmithapp-chat-backend': [],
   'memorysmithapp-chat-infra': ['memorysmithapp-chat-frontend', 'memorysmithapp-chat-backend'],
+  'memorysmithapp-chat-tools': ['memorysmithapp-chat-backend'],
 };
 const SOURCE = /\.(?:[cm]?[jt]s|tsx|jsx)$/;
 const IMPORTS = /(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s+|\brequire\s*\(\s*)(['"])([^'"\n]+)\1/g;

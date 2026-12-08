@@ -5,7 +5,8 @@
  *
  * It reads the environment from cdk.json and the version from the root
  * `package.json`, as the delivery did, and asks the chat's host for its page's
- * `/config.json` and its API's `/api/health`. CloudFront takes a moment to drop
+ * `/config.json`, its API's `/api/health` and the client metadata document
+ * MemorySmith reads to sign people in. CloudFront takes a moment to drop
  * the entry document of the previous release, so a disagreement is asked
  * again, for up to five minutes, before it fails.
  */
@@ -27,22 +28,25 @@ if (!name || !ENVIRONMENT_NAMES.includes(name) || !values.commit) {
 const context = { tryGetContext: (key: string): unknown => (cdk.context as Record<string, unknown>)[key] };
 const environment = environmentOf(context, name);
 const deployment = deploymentOf({ tryGetContext: () => undefined });
+const origin = `https://${environment.domainName}`;
 const expected = {
+  chatOrigin: origin,
   environment: name,
   version: deployment.version,
   commit: values.commit,
   memorysmith: environment.memorysmith,
 };
-const origin = `https://${environment.domainName}`;
 
 const json = (response: Response): Promise<unknown> => response.json().catch(() => null);
 
 async function collect(): Promise<SurfaceAnswers> {
   const page = await fetch(`${origin}/config.json`, { cache: 'no-store' });
   const api = await fetch(`${origin}/api/health`, { cache: 'no-store' });
+  const client = await fetch(`${origin}/api/oauth/client.json`, { cache: 'no-store' });
   return {
     page: { status: page.status, body: await json(page) },
     api: { status: api.status, body: await json(api), version: api.headers.get('x-memorysmith-chat-version') },
+    client: { status: client.status, body: await json(client) },
   };
 }
 

@@ -9,9 +9,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Added
 
 - The workspace of the chat: `memorysmithapp-chat-frontend` (a page in React that says which version an environment serves and which MemorySmith it pairs with), `memorysmithapp-chat-backend/apps/api` (an API on Lambda answering `/api/health`) and `memorysmithapp-chat-infra` (the CDK of both environments, `chat.stg.memorysmith.app` paired with MemorySmith staging and `chat.memorysmith.app` with production, one host each for the page and the API, the delivery roles per environment, the budgets of the chat, a guard that refuses to deploy an environment whose MemorySmith is not serving, and the smoke); the workflow *Staging*, by hand; *Release* delivers production before it tags; *Quality* type-checks, tests, builds and synthesizes the projects and checks the direction between them (#5).
+- Sign-in with the MemorySmith account of the environment, the chat being a connector of MemorySmith's MCP server with its own client metadata document; the tokens stay in the API, the browser holding an HttpOnly cookie; ADR-007 (#6).
+- Chat subscriptions: status, models, storage and usage quotas and subagent caps, read by the API from the person the token names; the project `memorysmithapp-chat-tools` with `pnpm tools onboard`, `subscription set`, `report subscriptions`, `report usage` and `models`; INV-09 and ADR-014 (#7).
+- Projects, conversations and attachments in DynamoDB and S3 under the subscription's key, uploads sent straight to S3 after their room is taken, deletions that give the room back; the stack `MemorysmithChat{Staging|Production}Data`; ADR-008 (#8).
+- Conversations with Bedrock models streamed as they are written, through an application inference profile per model and environment, with the failures of a model in words; ADR-011 (#9).
+- The MemorySmith tools offered to the model from the server's list at every run, each call shown collapsed with its arguments and result, and a run the person can stop; ADR-009 (#10).
+- Conversations opened inside a notebook and an agent profile, the system prompt assembled from MemorySmith at every run and shown to the person, nothing of MemorySmith kept (#11).
+- The guardrail of each environment on every model call, INV-10, an intervention shown as such; ADR-010 (#12).
+- The metering of every call and its estimated cost, the usage quota held before a call with the date it renews, and the usage of a month per model and per conversation (#13).
+- Agent definitions whose models, tools and budget the chat enforces, the policy shown in the conversation; ADR-012 (#14).
+- Subagents through the tool `delegate_to_agent`, within the depth, concurrency and budget of the root policy and the subscription, each delegation shown with its model and cost; ADR-013 (#15).
+- `docs/PRD.md` §6 to §9: the journeys, the rules `RN-AUTH` to `RN-DEL`, the quality requirements and the acceptance criteria (#6–#15).
 
 ### Changed
 
+- The workflows *Staging* and *Release* deploy the stack `…Data` with the others; the smoke of a delivery also reads the client metadata document of the sign-in; check 7 of `scripts/quality.mjs` holds the direction of `memorysmithapp-chat-tools`, and INV-07 names it (#7, #8).
 - `SDLC.md` §3: a workflow started by hand reaches `main` first, by a `chore/` branch holding only its file, because GitHub dispatches only a workflow whose file is on the default branch; `.github/workflows/staging.yml` reaches `main` that way (#5).
 - The repository adopts `memorysmithapp-template` v0.5.4: `AGENTS.md`, `README.md` and `package.json` name `memorysmithapp-chat`; `docs/PRD.md` and `docs/ARCHITECTURE.md` keep their skeletons and the description of the parts kept; the version restarts at `0.1.0` and the changelog names this repository (#1).
 - The purpose is restated as a standard assistant over Amazon Bedrock, integrated with MemorySmith and governed by each person's chat subscription, in `AGENTS.md`, `README.md`, `package.json`, `docs/PRD.md` and the GitHub description; `docs/PRD.md` states the problem, the audience, the scope, the principles and the ubiquitous language (#3).

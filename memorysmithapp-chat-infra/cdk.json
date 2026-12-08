@@ -13,13 +13,19 @@
         "domainName": "chat.stg.memorysmith.app",
         "hostedZoneName": "stg.memorysmith.app",
         "hostedZoneId": "Z07999273FVWE6U5B5811",
-        "memorysmith": "https://stg.memorysmith.app"
+        "memorysmith": "https://stg.memorysmith.app",
+        "memorysmithMcp": "https://mcp.stg.memorysmith.app",
+        "memorysmithUserPoolId": "us-east-1_vuvmTjTHg",
+        "memorysmithTokenClientId": "6vmg67uffm4d2uq0d08rj356q7"
       },
       "production": {
         "domainName": "chat.memorysmith.app",
         "hostedZoneName": "memorysmith.app",
         "hostedZoneId": "Z1003210YHFJUFXNHOVX",
-        "memorysmith": "https://memorysmith.app"
+        "memorysmith": "https://memorysmith.app",
+        "memorysmithMcp": "https://mcp.memorysmith.app",
+        "memorysmithUserPoolId": "us-east-1_pQQeVkCtx",
+        "memorysmithTokenClientId": "3ri31tr4dds71bg82vf3p2ui4s"
       }
     },
     "repository": "memorysmithapp/memorysmithapp-chat",
