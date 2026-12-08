@@ -2,7 +2,7 @@
   "name": "@memorysmithapp/chat",
   "version": "0.1.0",
   "private": true,
-  "description": "A conversational workspace over MemorySmith: chat with Amazon Bedrock models that read and write your notebooks through the MemorySmith MCP server, to compare models and strategies on everyday tasks.",
+  "description": "A standard assistant over Amazon Bedrock, integrated with MemorySmith through the system prompt, the MCP and guardrails, where each person's subscription sets their models, quotas and storage.",
   "license": "MIT",
   "repository": {
     "type": "git",

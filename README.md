@@ -1,6 +1,6 @@
 # memorysmithapp-chat
 
-A conversational workspace over [MemorySmith](https://memorysmith.app): a person chats with Amazon Bedrock models that read and write their notebooks through the MemorySmith MCP server, to compare models and strategies on everyday tasks.
+A standard assistant over Amazon Bedrock, integrated with [MemorySmith](https://memorysmith.app) through the system prompt, the MCP server and guardrails: each person holds a chat subscription that sets the models they may use, their quotas and the storage of their conversations, projects and attachments, and the owner governs subscriptions and the policies for agents and subagents.
 
 The product does not exist in this repository yet: today it holds the documents it is built by and the checks that keep them true.
 
@@ -19,7 +19,7 @@ The settings a copy of the files does not carry — description, topics, merge o
 
 ```sh
 scripts/setup-repo.sh memorysmithapp/memorysmithapp-chat \
-  "A conversational workspace over MemorySmith: chat with Amazon Bedrock models that read and write your notebooks through the MemorySmith MCP server, to compare models and strategies on everyday tasks." \
+  "A standard assistant over Amazon Bedrock, integrated with MemorySmith through the system prompt, the MCP and guardrails, where each person's subscription sets their models, quotas and storage." \
   memorysmith,chat,amazon-bedrock,mcp,ai-agents,serverless,aws
 ```
 
