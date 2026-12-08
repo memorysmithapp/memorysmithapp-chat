@@ -1,12 +1,12 @@
 {
-  "name": "@memorysmithapp/template",
-  "version": "0.5.4",
+  "name": "@memorysmithapp/chat",
+  "version": "0.1.0",
   "private": true,
-  "description": "The starting point of every repository of the memorysmithapp organisation: the documents humans and agents work by.",
+  "description": "A conversational workspace over MemorySmith: chat with Amazon Bedrock models that read and write your notebooks through the MemorySmith MCP server, to compare models and strategies on everyday tasks.",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/memorysmithapp/memorysmithapp-template.git"
+    "url": "git+https://github.com/memorysmithapp/memorysmithapp-chat.git"
   },
   "scripts": {
     "quality": "node scripts/quality.mjs",
