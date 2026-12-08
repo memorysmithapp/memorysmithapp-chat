@@ -42,6 +42,7 @@ Each fact has one home ([`AGENTS.md` §3](../AGENTS.md#3-writing-map)): an invar
 | `scripts/close-milestone.test.mjs` | The tests of what it does to a milestone |
 | `scripts/lib/changelog.mjs` | Reads `CHANGELOG.md`: its sections, categories, link definitions and the notes of a version |
 | `.github/workflows/quality.yml` | The workflow *Quality*, job `Quality` |
+| `.github/workflows/staging.yml` | The workflow *Staging*, dispatched by hand, which delivers the chosen branch to staging; on `main` only so that GitHub can dispatch it ([`SDLC.md` §3](SDLC.md#3-branches)) |
 | `.github/workflows/release.yml` | The workflow *Release*, which writes the tag and the GitHub Release of a merged version and closes its milestone |
 | `pnpm-lock.yaml` | Written by pnpm; with no dependency, it records only the pinned pnpm |
 | `.gitignore` | Dependencies, build output, coverage, environment files, logs, operating-system and editor files, and Claude Code's personal settings and worktrees under `.claude/` |
