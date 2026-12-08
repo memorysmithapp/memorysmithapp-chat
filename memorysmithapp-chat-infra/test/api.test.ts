@@ -1,5 +1,5 @@
 import { Match } from 'aws-cdk-lib/assertions';
-import { describe, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { synth } from './stacks.js';
 
 describe('the API of an environment', () => {
@@ -28,5 +28,20 @@ describe('the API of an environment', () => {
       AuthType: 'AWS_IAM',
       InvokeMode: 'RESPONSE_STREAM',
     });
+  });
+
+  it.each([
+    ['staging', staging, 'https://stg.memorysmith.app'],
+    ['production', production, 'https://memorysmith.app'],
+  ] as const)('creates nothing in %s before the guard found its MemorySmith serving', (name, env, memorysmith) => {
+    env.api.hasResourceProperties('Custom::MemorySmithReady', {
+      Environment: name,
+      MemorySmith: memorysmith,
+      Commit: 'abc1234',
+    });
+    const [guardId] = Object.keys(env.api.findResources('Custom::MemorySmithReady'));
+    const api = Object.values(env.api.findResources('AWS::Lambda::Function', { Properties: { Environment: Match.anyValue() } }));
+    expect(api).toHaveLength(1);
+    expect(api[0]!['DependsOn']).toContain(guardId);
   });
 });

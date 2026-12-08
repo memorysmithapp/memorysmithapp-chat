@@ -7,6 +7,10 @@
  * be streamed as it is written. The function learns where it runs from its
  * variables: the environment, the version, the commit and the MemorySmith of
  * the same environment (ADR-003).
+ *
+ * Nothing of it is created or changed before the guard found the MemorySmith
+ * of the environment deployed and serving (ADR-006); the hosting and the
+ * release depend on this stack, so they wait on the guard too.
  */
 
 import { Duration, Stack, type StackProps } from 'aws-cdk-lib';
@@ -24,6 +28,7 @@ import { fileURLToPath } from 'node:url';
 import type { ChatEnvironment } from '../config/environment.js';
 import type { Deployment } from '../constructs/deployment.js';
 import { chatLogGroup } from '../constructs/log-groups.js';
+import { MemorySmithReady } from '../constructs/memorysmith-ready.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 /** The entry point of the function, in the backend: the infrastructure references it, never the reverse. */
@@ -40,6 +45,8 @@ export class ApiStack extends Stack {
   constructor(scope: Construct, id: string, props: ApiStackProps) {
     super(scope, id, props);
     const { environment, deployment } = props;
+
+    const ready = new MemorySmithReady(this, 'MemorySmithReady', { environment, deployment });
 
     const fn = new NodejsFunction(this, 'ApiFunction', {
       description: `The API of MemorySmith Chat, ${environment.name}.`,
@@ -65,6 +72,8 @@ export class ApiStack extends Stack {
         sourceMap: true,
       },
     });
+
+    fn.node.addDependency(ready.resource);
 
     this.functionUrl = fn.addFunctionUrl({
       authType: FunctionUrlAuthType.AWS_IAM,

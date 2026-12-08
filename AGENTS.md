@@ -67,6 +67,7 @@ One line each; the reason lives where the link points.
 - **INV-05** The documents keep their form: the changelog's format, links and anchors that resolve, no version footers ([mechanism](docs/ARCHITECTURE.md#inv-05-the-documents-keep-their-form)).
 - **INV-06** Each environment of the chat reaches only the MemorySmith environment of the same name: staging to staging, production to production ([mechanism](docs/ARCHITECTURE.md#inv-06-each-environment-reaches-only-the-memorysmith-of-the-same-name)).
 - **INV-07** The projects reference each other in one direction: the infrastructure references the frontend and the backend, and nothing references the infrastructure ([mechanism](docs/ARCHITECTURE.md#inv-07-the-projects-reference-each-other-in-one-direction)).
+- **INV-08** No stack of an environment is created or changed while the MemorySmith of the same environment is not deployed and serving ([mechanism](docs/ARCHITECTURE.md#inv-08-an-environment-is-deployed-only-where-its-memorysmith-is-serving)).
 
 ## 6. Verified commands
 
@@ -81,6 +82,7 @@ Each command with the directory it runs in, what it does, and the date somebody 
 | `pnpm typecheck` | The root | Type-checks every project | 2026-12-08 |
 | `pnpm test:packages` | The root | Runs the tests of every project: the page, the API, and the synth assertions of every stack | 2026-12-08 |
 | `pnpm -C memorysmithapp-chat-frontend build` | The root | Builds the page into `memorysmithapp-chat-frontend/dist/` | 2026-12-08 |
+| `pnpm -C memorysmithapp-chat-infra memorysmith-ready --environment <staging\|production>` | The root | Checks that the MemorySmith of the environment is serving, as the guard of a deploy does; exit 1 and the problems when it is not | 2026-12-08: both environments serving; a host that does not answer refused |
 | `pnpm -C memorysmithapp-chat-infra synth` | The root | Synthesizes every stack of both environments and of the account into `cdk.out/`, bundling the function; needs no AWS credential | 2026-12-08 |
 
 ## 7. Before calling something done

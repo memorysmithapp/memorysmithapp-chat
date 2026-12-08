@@ -7,7 +7,8 @@
     "typecheck": "tsc --noEmit",
     "synth": "cdk synth --quiet",
     "test": "vitest run",
-    "smoke": "tsx commands/smoke.ts"
+    "smoke": "tsx commands/smoke.ts",
+    "memorysmith-ready": "tsx commands/memorysmith-ready.ts"
   },
   "dependencies": {
     "aws-cdk-lib": "2.275.0",

@@ -40,10 +40,10 @@ describe('the cost of the chat', () => {
     }
   });
 
-  it('keeps every log group a month, tagged', () => {
-    for (const template of [staging.api, staging.hosting, staging.release]) {
+  it('keeps every log group a month, tagged: the API and its guard, the emptying of the bucket, the release', () => {
+    for (const [template, count] of [[staging.api, 2], [staging.hosting, 1], [staging.release, 1]] as const) {
       const groups = resourcesOf(template, 'AWS::Logs::LogGroup');
-      expect(groups).toHaveLength(1);
+      expect(groups).toHaveLength(count);
       for (const group of groups) {
         expect(group.Properties?.['RetentionInDays']).toBe(30);
         expect(group.Properties?.['Tags']).toEqual(
