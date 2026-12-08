@@ -71,7 +71,7 @@ Each fact has one home ([`AGENTS.md` §3](../AGENTS.md#3-writing-map)): an invar
 | `scripts/close-milestone.test.mjs` | The tests of what it does to a milestone |
 | `scripts/lib/changelog.mjs` | Reads `CHANGELOG.md`: its sections, categories, link definitions and the notes of a version |
 | `.github/workflows/quality.yml` | The workflow *Quality*, job `Quality` |
-| `.github/workflows/staging.yml` | The workflow *Staging*, which delivers the chosen branch to staging |
+| `.github/workflows/staging.yml` | The workflow *Staging*, dispatched by hand, which delivers the chosen branch to staging; it reached `main` before its cycle so that GitHub can dispatch it ([`SDLC.md` §3](SDLC.md#3-branches)) |
 | `.github/workflows/release.yml` | The workflow *Release*, which delivers a merged version to production, then writes its tag and GitHub Release and closes its milestone |
 | `.gitignore` | Dependencies, build output, coverage, environment files, logs, operating-system and editor files, Claude Code's personal settings and worktrees under `.claude/`, the CDK's `cdk.out/` and the frontend's `config.local.json` |
 | `.editorconfig` | UTF-8, LF, two spaces, final newline |

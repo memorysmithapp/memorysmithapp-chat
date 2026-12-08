@@ -84,6 +84,8 @@ This repository declares no product labels.
 
 A single-purpose branch reaches `main` with a pull request of its own only when it touches nothing delivered or published: documents, the CI that checks the repository where it is not delivered, its configuration. Its `CHANGELOG.md` entry waits in `[Unreleased]` for the next cut ([§9](#9-versioning)). A **hotfix** is not an exception: it is a release of its own, the `release/vX.Y.Z` of the patch version, holding the fix and its cut ([§11](#11-rollback)).
 
+**A workflow started by hand reaches `main` first.** GitHub dispatches a workflow only when its file exists on the default branch, and then runs the file as the branch chosen has it. A new workflow started by hand, such as one that delivers staging, therefore reaches `main` once, by a `chore/` branch holding only its file as the cycle's branch has it, so that the cycle can run it before its single pull request; every later change to it travels with its cycle. Dispatched on `main` before the cycle is merged, it fails, since what it delivers is not there yet.
+
 A cycle has **one** branch and **one** pull request to `main` at its end. No pull request to `main` is opened per issue: it would need a branch per issue and leave a merge button available with the version half done. A `feat/` or `fix/` branch opens its pull request against the release branch of its milestone.
 
 **Where a branch starts.** A `release/vX.Y.Z`, a `docs/` and a `chore/` branch are created from `main`, the branch they reach; a `feat/` or `fix/` branch is created from the release branch it lands on.
