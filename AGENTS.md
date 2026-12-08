@@ -5,7 +5,7 @@ How an agent works in this repository. `.claude/CLAUDE.md` imports this file, so
 ## 1. Identity
 
 - **Name:** `memorysmithapp-chat`.
-- **Purpose:** a conversational workspace over MemorySmith: a person chats with Amazon Bedrock models that read and write their notebooks through the MemorySmith MCP server, to compare models and strategies on everyday tasks.
+- **Purpose:** a standard assistant over Amazon Bedrock, integrated with MemorySmith through the system prompt, the MCP server and guardrails: each person holds a chat subscription that sets the models they may use, their quotas and the storage of their conversations, projects and attachments, and the owner governs subscriptions and the policies for agents and subagents.
 - **Organisation:** [`memorysmithapp`](https://github.com/memorysmithapp).
 - **Licence:** MIT, public repository.
 - **Version:** the `version` field of the root `package.json`, and nowhere else.
@@ -72,7 +72,7 @@ Each command with the directory it runs in, what it does, and the date somebody 
 
 | Command | Run in | What it does | Last verified |
 |---|---|---|---|
-| `scripts/setup-repo.sh <owner>/<repo> "<description>" <topic>[,<topic>...]` | The root | Applies the description, topics, merge options, wiki and discussions off, the ruleset `main`, write for the teams `maintainers` and `contributors`, and the branch protection of `main`; idempotent | 2026-12-08, at this repository's creation: it created the ruleset, both teams' write and the branch protection, and a second run changed nothing |
+| `scripts/setup-repo.sh <owner>/<repo> "<description>" <topic>[,<topic>...]` | The root | Applies the description, topics, merge options, wiki and discussions off, the ruleset `main`, write for the teams `maintainers` and `contributors`, and the branch protection of `main`; idempotent | 2026-12-08, at this repository's creation: it created the ruleset, both teams' write and the branch protection, and a second run changed nothing; run again the same day with the description restated (#3), it changed only the description |
 | `pnpm run quality` | The root | Runs the checks of the workflow *Quality* ([SDLC §8](docs/SDLC.md#8-tests-and-review)); exit 1 and the failing lines when one fails | 2026-12-08 |
 | `pnpm test` | The root | Runs the tests of the checks, each against a deliberate violation | 2026-12-08 |
 
