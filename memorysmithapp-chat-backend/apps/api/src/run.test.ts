@@ -376,9 +376,12 @@ describe("a conversation's settings for Bedrock and its calls (RN-CHAT-005)", ()
     expect(events.filter((e) => e.event === 'call')).toHaveLength(2);
     const { calls } = (await (await w.as(`/api/conversations/${id}/calls`)).json()) as { calls: Record<string, Record<string, unknown>>[] };
     expect(calls).toHaveLength(2);
-    expect(calls[0]!['detail']).toMatchObject({ stopReason: 'tool_use', messages: 1, tools: 8, guardrail: { id: 'guardrail-1', version: '1' } });
-    expect(calls[1]!['detail']).toMatchObject({ stopReason: 'end_turn', messages: 3 });
-    expect(calls[0]!['detail']!['sections']).toContain('MemorySmith: whoami');
+    // Two calls of a test may share a millisecond, so they are found by what they were, not by their order.
+    const first = calls.find((c) => c['detail']!['stopReason'] === 'tool_use')!;
+    const second = calls.find((c) => c['detail']!['stopReason'] === 'end_turn')!;
+    expect(first['detail']).toMatchObject({ messages: 1, tools: 8, guardrail: { id: 'guardrail-1', version: '1' } });
+    expect(second['detail']).toMatchObject({ messages: 3 });
+    expect(first['detail']!['sections']).toContain('MemorySmith: whoami');
     expect(JSON.stringify(calls)).not.toMatch(/Secret/);
   });
 });
