@@ -27,3 +27,6 @@ Thumbs.db
 # The CDK's synthesized output, and the frontend's local runtime configuration
 cdk.out/
 memorysmithapp-chat-frontend/config.local.json
+
+# What `tsc -b` writes beside a project
+*.tsbuildinfo
