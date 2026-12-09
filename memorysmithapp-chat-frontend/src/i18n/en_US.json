@@ -47,10 +47,7 @@
     "emptyHint": "Write a message to start. Choose the notebooks it works in with the gear.",
     "emptyWithNotebooks": "The assistant works in the notebooks chosen in the gear.",
     "chooseNotebooks": "Choose notebooks",
-    "agentChipHint": "Who answers, and on which model: change it behind the gear",
-    "balance": "Month's balance: {{amount}}",
-    "teamChip_one": "Team · {{lead}} leads, {{count}} executor",
-    "teamChip_other": "Team · {{lead}} leads, {{count}} executors"
+    "balance": "Month's balance: {{amount}}"
   },
   "project": {
     "plural": "Projects",
@@ -155,7 +152,7 @@
       "events": "Events"
     },
     "defaultsTitle": "Settings · new conversations",
-    "defaultsIntro": "What every new conversation starts with. Changing it here changes no conversation that exists: for one of them, use its gear."
+    "defaultsIntro": "Who answers, and the Bedrock settings every new conversation starts with. Notebooks and the profile belong to each conversation, in its gear; changing this changes no conversation that exists."
   },
   "notebooks": {
     "explain": "The assistant reads and writes in the main notebook, and only reads the auxiliary ones. The guidance, folders, note templates and agent profiles of all of them go into the context of every run.",

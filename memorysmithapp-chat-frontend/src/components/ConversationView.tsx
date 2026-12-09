@@ -5,7 +5,7 @@ import { apply, itemsOf, type Item } from '../transcript';
 import { Attachments } from './Attachments';
 import { BrandSymbol, Button } from './controls';
 import { defaultsOf, Gear, type GearTab, type LoggedEvent } from './Gear';
-import { AgentProfileIcon, ChevronDownIcon, GearIcon, PencilIcon, SendIcon, StopIcon, TrashIcon } from './icons';
+import { GearIcon, PencilIcon, SendIcon, StopIcon, TrashIcon } from './icons';
 import { errorTextOf, ItemView } from './ItemView';
 import type { WorkspaceData } from './Workspace';
 
@@ -46,8 +46,6 @@ export function ConversationView({ id, data, send: initial }: { id: string | nul
 
   const settings = conversation ? settingsOf(conversation) : draft;
   const subscription = data.me.subscription!;
-  const team = settings.team;
-  const model = subscription.models.find((m) => m.id === settings.model);
   const balance = Math.max(0, subscription.usage.quotaUsd - subscription.usage.costUsd);
 
   const changeSettings = async (patch: Partial<ConversationSettings>) => {
@@ -221,11 +219,6 @@ export function ConversationView({ id, data, send: initial }: { id: string | nul
           />
           <div className="composer-foot">
             {conversation && <Attachments owner={{ conversationId: conversation.id }} onChanged={data.refresh} compact />}
-            <Button small title={t('conversation.agentChipHint')} onClick={() => setGear('agent')}>
-              <AgentProfileIcon width={14} height={14} />
-              {team ? t('conversation.teamChip', { lead: model?.name ?? settings.model, count: team.executors.length }) : [settings.profile, model?.name ?? settings.model].filter(Boolean).join(' · ')}
-              <ChevronDownIcon width={12} height={12} />
-            </Button>
             <span className="composer-balance">{t('conversation.balance', { amount: dollars(balance) })}</span>
             <span className="spacer" />
             {running ? (

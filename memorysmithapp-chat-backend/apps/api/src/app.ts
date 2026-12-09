@@ -374,6 +374,9 @@ export function appOf(settings: Settings, deps: Deps): Hono<Env> {
     team: conversation.team ?? null,
     inference: conversation.inference ?? null,
   });
+  /** The defaults name no notebook and so no profile: a conversation's gear chooses them (RN-CHAT-006). */
+  const noNotebooks = <T extends object>(settings: T): T => ({ ...settings, notebook: null, readNotebooks: [], profile: null });
+
   const blankSettings = (subscription: Subscription): ConversationSettings => ({
     model: subscription.models[0] ?? '',
     notebook: null,
@@ -474,7 +477,7 @@ export function appOf(settings: Settings, deps: Deps): Hono<Env> {
     if (projectId && !(await data.project(projectId))) return c.json({ error: 'not_found', message: 'There is no such project.' }, 404);
     // A new conversation starts from the defaults the person kept, and what the body names over them (RN-CHAT-006).
     const blank = blankSettings(c.get('subscription'));
-    const read = await settingsFrom(c, blank, { ...((await data.defaults()) ?? {}), ...body });
+    const read = await settingsFrom(c, blank, { ...noNotebooks((await data.defaults()) ?? blank), ...body });
     if (!read.ok) return read.response;
     const at = new Date().toISOString();
     const conversation: Conversation = {
@@ -513,12 +516,12 @@ export function appOf(settings: Settings, deps: Deps): Hono<Env> {
 
   // ---- The defaults of every new conversation, the page ConversationSettings (RN-CHAT-006) ----
 
-  admitted.get('/defaults', async (c) => c.json({ defaults: (await c.get('data').defaults()) ?? blankSettings(c.get('subscription')) }));
+  admitted.get('/defaults', async (c) => c.json({ defaults: noNotebooks((await c.get('data').defaults()) ?? blankSettings(c.get('subscription'))) }));
 
   admitted.put('/defaults', async (c) => {
     const data = c.get('data');
-    const current = (await data.defaults()) ?? blankSettings(c.get('subscription'));
-    const read = await settingsFrom(c, current, await jsonOf(c));
+    const current = noNotebooks((await data.defaults()) ?? blankSettings(c.get('subscription')));
+    const read = await settingsFrom(c, current, noNotebooks({ ...current, ...((await jsonOf(c)) as object) }));
     if (!read.ok) return read.response;
     await data.putDefaults(read.settings);
     return c.json({ defaults: read.settings });

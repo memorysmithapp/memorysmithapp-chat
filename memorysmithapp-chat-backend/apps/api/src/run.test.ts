@@ -430,6 +430,14 @@ describe('the defaults of a new conversation (RN-CHAT-006)', () => {
     expect(kept['conversation']).toMatchObject({ model: 'amazon.nova-lite' });
     expect(kept['conversation']!['team'] ?? null).toBeNull();
   });
+
+  it('names no notebook and no profile: the gear of a conversation chooses them', async () => {
+    const w = await world();
+    const put = (await (await w.as('/api/defaults', { method: 'PUT', json: { notebook: 'nb1', readNotebooks: ['nb2'], profile: 'Editor' } })).json()) as Body;
+    expect(put['defaults']).toMatchObject({ notebook: null, readNotebooks: [], profile: null });
+    const created = (await (await w.as('/api/conversations', { method: 'POST', json: { notebook: 'nb1' } })).json()) as Body;
+    expect(created['conversation']).toMatchObject({ notebook: 'nb1', profile: null });
+  });
 });
 
 describe('teams (RN-AGT-001 to RN-AGT-004)', () => {

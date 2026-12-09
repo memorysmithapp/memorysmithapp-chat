@@ -55,7 +55,7 @@ The chat is deliberately **not** (*declared*):
 | **Main notebook** | The one notebook a conversation reads and writes |
 | **Auxiliary notebook** | A notebook a conversation only reads, beside its main notebook |
 | **Conversation settings** | What the gear of a conversation sets and shows: its notebooks, its agent or its team, its Bedrock settings, the context a run starts with, its model calls and the events of its runs |
-| **Defaults** | The notebooks, agent or team and Bedrock settings every new conversation starts with, set on the page *Settings* and kept in the account; changing them changes no conversation that exists |
+| **Defaults** | The agent's model or the team, and the Bedrock settings, every new conversation starts with; they name no notebook and so no profile, which each conversation chooses in its gear. They are set on the page *Settings* and kept in the account; changing them changes no conversation that exists |
 | **Guidance** | What a notebook says it is for and the conventions it keeps, written in MemorySmith |
 | **Skill** | A written method for a task, served by the MCP server with `get_skill` |
 | **Agent profile** | A role a notebook declares in MemorySmith, in four parts: role, knowledge context, behavioral constraints and limits |
@@ -87,14 +87,14 @@ The chat is deliberately **not** (*declared*):
 
 1. The person opens the chat's host and signs in with their MemorySmith account; MemorySmith asks them to authorize the chat as a connector.
 2. Without an admitted subscription, the page says why and whom to ask ([RN-SUB-002](#subscriptions)).
-3. They start a conversation with a first message. Behind the gear at its top right they choose, before or after it, its main notebook and its auxiliary notebooks, one agent, a profile of the main notebook or the default assistant on a model their subscription allows, or a team, a lead model and executor models, and its Bedrock settings; they start from the defaults of the page *Settings* and each is chosen on its own, and the composer chooses no model but names them.
+3. They start a conversation with a first message. Behind the gear at its top right they choose, before or after it, its main notebook and its auxiliary notebooks, one agent, a profile of the main notebook or the default assistant on a model their subscription allows, or a team, a lead model and executor models, and its Bedrock settings; they start from the defaults of the page *Settings* and each is chosen on its own; the composer chooses none of them.
 4. The answer streams as it is written; each MemorySmith tool call and each delegation appears in the conversation, collapsed, with its arguments and result. The gear shows the context a run starts with, section by section and notebook by notebook, each model call with what was sent and what came back, and the events of the runs.
 5. They may stop a run, change the settings between messages, attach files to the conversation, rename or delete it, and find a conversation by its title with the search of the header.
 
 ### The person organizes their work
 
 1. The page does not offer projects: the API keeps them, with their instructions and attachments ([RN-STO-004](#storage)), and a conversation of a project is listed with the others and still reads them.
-2. On the page *Settings* they set what every new conversation starts with: its notebooks, one agent or a team with its lead, executors and limits, and its Bedrock settings; the gear of a conversation changes that conversation only.
+2. On the page *Settings* they set what every new conversation starts with: one agent's model or a team with its lead, executors and limits, and its Bedrock settings; the gear of a conversation changes that conversation only.
 3. They read their usage per month, per model and per conversation, and the storage they have left, in the account menu and on the page *Usage*; each conversation shows its cost in the list.
 
 ## 7. Features and rules
@@ -129,7 +129,7 @@ Codes are append-only: never renumbered, never reused. A rule that stops holding
 - **RN-CHAT-003** A Bedrock failure is shown in words a person understands, by its kind: too many requests, the model not enabled, the conversation too long for the model, Bedrock unavailable, or another failure.
 - **RN-CHAT-004** A run that fails after the person's message is kept keeps its failure after that message, so the conversation still shows it after the run ends and after signing in again; the failure is never given to a model as part of the conversation. A run refused before it keeps the message keeps nothing: the message goes back to where the person wrote it, with the failure shown beside it.
 - **RN-CHAT-005** A conversation may set a temperature or a top P, not both, a ceiling for each answer's tokens under the one the quota and the model set, and up to four stop sequences; every model call of its runs sends them to Bedrock. Every call it makes is listed in its settings with what was sent (model, sections of the system prompt, number of messages and tools, inference and guardrail configuration) and what came back (stop reason, latency, tokens, guardrail units, cost), never with its text.
-- **RN-CHAT-006** A new conversation starts with the defaults of the account, within what the subscription allows now, and the gear changes only its own conversation; changing the defaults changes no conversation that exists.
+- **RN-CHAT-006** A new conversation starts with the defaults of the account, which name no notebook and no profile, within what the subscription allows now, and the gear changes only its own conversation; changing the defaults changes no conversation that exists.
 
 ### MemorySmith tools
 

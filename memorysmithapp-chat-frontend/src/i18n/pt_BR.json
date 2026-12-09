@@ -47,10 +47,7 @@
     "emptyHint": "Escreva uma mensagem para começar. Escolha os cadernos em que ela trabalha na engrenagem.",
     "emptyWithNotebooks": "O assistente trabalha nos cadernos escolhidos na engrenagem.",
     "chooseNotebooks": "Escolher cadernos",
-    "agentChipHint": "Quem responde e em que modelo: mude na engrenagem",
-    "balance": "Saldo do mês: {{amount}}",
-    "teamChip_one": "Equipe · {{lead}} lidera, {{count}} executor",
-    "teamChip_other": "Equipe · {{lead}} lidera, {{count}} executores"
+    "balance": "Saldo do mês: {{amount}}"
   },
   "project": {
     "plural": "Projetos",
@@ -155,7 +152,7 @@
       "events": "Eventos"
     },
     "defaultsTitle": "Configuração · novas conversas",
-    "defaultsIntro": "O que toda conversa nova começa usando. Mudar aqui não altera as conversas que já existem: para uma delas, use a engrenagem dela."
+    "defaultsIntro": "Quem responde e as configurações do Bedrock com que toda conversa nova começa. Os cadernos e o perfil são de cada conversa, na engrenagem dela; mudar aqui não altera as conversas que já existem."
   },
   "notebooks": {
     "explain": "O assistente lê e grava no caderno principal, e só lê os auxiliares. A orientação, as pastas, os modelos de nota e os perfis de agente de todos entram no contexto de cada execução.",

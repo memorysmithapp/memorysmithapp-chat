@@ -26,8 +26,8 @@ const MAX_READ_NOTEBOOKS = 8;
 const MAX_EXECUTORS = 8;
 
 const TABS: readonly GearTab[] = ['notebooks', 'agent', 'context', 'calls', 'settings', 'events'];
-/** The tabs of the page Settings: those that make sense outside a conversation. */
-const DEFAULT_TABS: readonly GearTab[] = ['notebooks', 'agent', 'settings'];
+/** The tabs of the page Settings: who answers and the Bedrock settings; notebooks, and so profiles, are a conversation's own. */
+const DEFAULT_TABS: readonly GearTab[] = ['agent', 'settings'];
 
 export type LoggedEvent = StreamEvent & { readonly at: Date };
 
@@ -296,17 +296,18 @@ function AgentTab({ scope, settings, change, data, notebooks, nameOf }: TabProps
     if (mode === 'agent' && team) void change({ team: null });
   };
 
+  const writesIn: [string, string][] = scope === 'defaults' ? [] : [[t('agentTab.writesIn'), settings.notebook ? nameOf(settings.notebook) : t('none')]];
   const summary: [string, string][] = team
     ? [
         [t('agentTab.lead'), modelName(settings.model)],
         [t('agentTab.executors'), team.executors.map(modelName).join(', ')],
         ...(team.budgetUsd != null ? [[t('agentTab.limit'), t('team.perConversation', { budget: dollars(team.budgetUsd) })] as [string, string]] : []),
-        [t('agentTab.writesIn'), settings.notebook ? nameOf(settings.notebook) : t('none')],
+        ...writesIn,
       ]
     : [
-        [t('agentTab.agent'), settings.profile ?? t('agentTab.defaultAssistant')],
+        ...(scope === 'defaults' ? [] : [[t('agentTab.agent'), settings.profile ?? t('agentTab.defaultAssistant')] as [string, string]]),
         [t('agentTab.model'), modelName(settings.model)],
-        [t('agentTab.writesIn'), settings.notebook ? nameOf(settings.notebook) : t('none')],
+        ...writesIn,
       ];
 
   return (
@@ -321,7 +322,7 @@ function AgentTab({ scope, settings, change, data, notebooks, nameOf }: TabProps
         {noDelegation && <p className="field-hint">{t('team.noDelegation')}</p>}
         {!team ? (
           <>
-            <Combo
+            {scope !== 'defaults' && <Combo
               label={t('agentTab.agent')}
               hint={settings.notebook ? t('agentTab.agentHint') : t('agentTab.agentNeedsNotebook')}
               icon={<AgentProfileIcon width={18} height={18} />}
@@ -332,7 +333,7 @@ function AgentTab({ scope, settings, change, data, notebooks, nameOf }: TabProps
               footer={t('agentTab.profilesFoot')}
               disabled={notebooks === null}
               onChange={(name) => void change({ profile: name || null })}
-            />
+            />}
             <Combo
               label={t('agentTab.model')}
               hint={t('agentTab.modelHint')}
