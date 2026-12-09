@@ -11,14 +11,14 @@
  *    those an auxiliary notebook declares, as reference;
  * 5. which notebook it writes in and which it only reads (RN-NBK-002);
  * 6. the project's instructions;
- * 7. the team that answers it, and the limits the chat enforces on it.
+ * 7. the team it delegates to, and the limits the chat enforces on it.
  *
  * The person's messages follow it. Skills stay out: the model reads one with
  * `get_skill` when a task needs it, as the server instructs.
  */
 
-import { memberNotebooksOf, type Team } from '../domain/teams.js';
-import type { CatalogModel } from '../domain/catalog.js';
+import type { Team } from '../domain/teams.js';
+import { modelOf, type CatalogModel } from '../domain/catalog.js';
 import type { McpSession } from '../mcp/client.js';
 import { templateFoldersOf } from '../domain/notebooks.js';
 
@@ -44,12 +44,10 @@ export interface ContextInput {
   readonly notebook: string | null;
   /** The auxiliary notebooks, read only. */
   readonly readNotebooks?: readonly string[];
-  /** The agent profile it works as, in the main notebook: the lead's, the member's, or the conversation's. */
+  /** The agent profile it works as, in the main notebook. */
   readonly profile: string | null;
   readonly projectInstructions: string | null;
   readonly team: Team | null;
-  /** For a member of the team: the profile it works as, who delegated to it, and at which depth. */
-  readonly delegation?: { readonly as: string; readonly by: string; readonly depth: number };
   readonly today: string;
   readonly attachmentNote: string | null;
 }
@@ -71,9 +69,7 @@ export const NOT_KEPT_TEXT =
 
 export function preambleOf(input: ContextInput): string {
   const lines = [
-    input.delegation
-      ? `You are "${input.delegation.as}", a member of the team "${input.team?.name ?? 'team'}" of MemorySmith Chat (${input.environment}), running on ${input.model.name}. ${input.delegation.by} delegated a task to you at depth ${input.delegation.depth}. Do the task with the tools you have and answer with its result only: your answer is returned to whoever delegated it, not to the person.`
-      : `You are the assistant of MemorySmith Chat (${input.environment}), working for ${input.email || 'the person signed in'} on ${input.model.name}, through Amazon Bedrock.`,
+    `You are the assistant of MemorySmith Chat (${input.environment}), working for ${input.email || 'the person signed in'} on ${input.model.name}, through Amazon Bedrock.`,
     'MemorySmith is the source of notebooks, notes, guidance, agent profiles and skills: reach them only through the tools of its MCP server, and never invent them.',
     'Every write to MemorySmith runs in a Work session opened with begin_work, as the server instructs.',
     `Today is ${input.today}. Answer in the language the person writes in.`,
@@ -82,18 +78,26 @@ export function preambleOf(input: ContextInput): string {
   return lines.join('\n');
 }
 
-function policyOf(team: Team): string {
-  const lead = team.lead.profile ? `the profile "${team.lead.profile.name}"` : 'the default assistant';
-  const lines = [`This conversation is answered by the team "${team.name}" of MemorySmith Chat, whose limits the chat enforces:`];
-  lines.push(`- It is led by ${lead}, on ${team.lead.model}.`);
-  for (const member of team.members) lines.push(`- "${member.profile.name}", of the notebook ${member.profile.notebook}, takes tasks on ${member.model}.`);
-  lines.push(team.tools ? `- MemorySmith tools the team may call: ${team.tools.join(', ')}.` : '- The team may call every MemorySmith tool.');
-  if (team.budgetUsd !== null) lines.push(`- A conversation under it stops at US$ ${team.budgetUsd}.`);
-  if (team.delegation) {
-    lines.push(
-      `- Tasks are delegated with delegate_to_agent, by the member's name, at most ${team.delegation.maxConcurrent} at once, ${team.delegation.maxDepth} level(s) deep, within US$ ${team.delegation.budgetUsd} per run.`,
-    );
-  }
+/**
+ * The preamble of a delegation, which replaces the conversation's: it works as
+ * the conversation's agent, on its own model, and answers whoever delegated.
+ */
+export function delegatedPreambleOf(input: { environment: string; model: CatalogModel; depth: number; today: string }): string {
+  return [
+    `You are the assistant of MemorySmith Chat (${input.environment}), running on ${input.model.name}, with a task the agent of this conversation delegated to you at depth ${input.depth}. You work as that agent, with the context below, but you see nothing of the conversation but the task.`,
+    'Do the task with the tools you have and answer with its result only: your answer is returned to whoever delegated it, not to the person.',
+    'MemorySmith is the source of notebooks, notes, guidance, agent profiles and skills: reach them only through the tools of its MCP server, and never invent them.',
+    'Every write to MemorySmith runs in a Work session opened with begin_work, as the server instructs.',
+    `Today is ${input.today}.`,
+  ].join('\n');
+}
+
+function policyOf(team: Team, modelName: (id: string) => string): string {
+  const lines = [`This conversation delegates through the team "${team.name}" of MemorySmith Chat, whose limits the chat enforces:`];
+  lines.push(`- Tasks are delegated with delegate_to_model to ${team.models.map(modelName).join(', ')}: each works as you, on its own model, and sees only the task.`);
+  lines.push(`- At most ${team.delegation.maxConcurrent} at once, ${team.delegation.maxDepth} level(s) deep, within US$ ${team.delegation.budgetUsd} per run.`);
+  lines.push(team.tools ? `- MemorySmith tools this conversation may call: ${team.tools.join(', ')}.` : '- This conversation may call every MemorySmith tool.');
+  if (team.budgetUsd !== null) lines.push(`- This conversation stops at US$ ${team.budgetUsd}.`);
   return lines.join('\n');
 }
 
@@ -107,7 +111,7 @@ export async function contextOf(input: ContextInput): Promise<ContextSection[]> 
     const outcome = await input.session.call(tool, args);
     return { ok: !outcome.isError, text: outcome.isError ? `[MemorySmith could not answer ${tool}: ${outcome.text}]` : outcome.text };
   };
-  if (!input.delegation) sections.push({ source: 'memorysmith', title: 'MemorySmith: whoami', text: (await read('whoami', {})).text });
+  sections.push({ source: 'memorysmith', title: 'MemorySmith: whoami', text: (await read('whoami', {})).text });
 
   const readNotebooks = (input.readNotebooks ?? []).filter((id) => id !== input.notebook);
   const notebooks = [...(input.notebook ? [{ id: input.notebook, main: true }] : []), ...readNotebooks.map((id) => ({ id, main: false }))];
@@ -151,14 +155,13 @@ export async function contextOf(input: ContextInput): Promise<ContextSection[]> 
     return sections;
   }));
   sections.push(...perNotebook.flat());
-  if (notebooks.length > 0 && !input.delegation) {
-    const members = memberNotebooksOf(input.team).filter((id) => id !== input.notebook && !readNotebooks.includes(id));
-    sections.push({ source: 'chat', title: "The conversation's notebooks", text: scopeTextOf(input.notebook, readNotebooks, members) });
+  if (notebooks.length > 0) {
+    sections.push({ source: 'chat', title: "The conversation's notebooks", text: scopeTextOf(input.notebook, readNotebooks) });
   }
   if (input.projectInstructions?.trim()) {
     sections.push({ source: 'project', title: "The project's instructions", text: input.projectInstructions.trim() });
   }
-  if (input.team && !input.delegation) sections.push({ source: 'policy', title: `The team ${input.team.name}`, text: policyOf(input.team) });
+  if (input.team) sections.push({ source: 'policy', title: `The team ${input.team.name}`, text: policyOf(input.team, (id) => modelOf(id)?.name ?? id) });
   return sections;
 }
 
@@ -179,14 +182,13 @@ export function profileListOf(text: string): { name: string; description: string
   }
 }
 
-function scopeTextOf(main: string | null, read: readonly string[], members: readonly string[]): string {
+function scopeTextOf(main: string | null, read: readonly string[]): string {
   const lines = [
     main
       ? `The main notebook of this conversation is ${main}: it is the one notebook you write in, and every begin_work names it.`
       : 'This conversation has no main notebook: you write in no notebook.',
   ];
   if (read.length > 0) lines.push(`You also read the auxiliary notebooks ${read.join(', ')}, which you never write in.`);
-  if (members.length > 0) lines.push(`The members of your team also read the notebooks of their profiles, ${members.join(', ')}, which nobody writes in.`);
   lines.push('MemorySmith Chat refuses a call to a notebook outside these, and a write outside the main notebook.');
   return lines.join('\n');
 }

@@ -221,7 +221,7 @@ export function ConversationView({ id, data, send: initial }: { id: string | nul
             {conversation && <Attachments owner={{ conversationId: conversation.id }} onChanged={data.refresh} compact />}
             <Button small title={t('conversation.agentChipHint')} onClick={() => setGear('agent')}>
               <AgentProfileIcon width={14} height={14} />
-              {team ? team.name : [settings.profile, model?.name ?? settings.model].filter(Boolean).join(' · ')}
+              {[settings.profile, model?.name ?? settings.model, team?.name].filter(Boolean).join(' · ')}
               <ChevronDownIcon width={12} height={12} />
             </Button>
             <span className="composer-balance">{t('conversation.balance', { amount: dollars(balance) })}</span>

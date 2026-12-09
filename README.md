@@ -2,7 +2,7 @@
 
 A standard assistant over Amazon Bedrock, integrated with [MemorySmith](https://memorysmith.app) through the system prompt, the MCP server and guardrails: each person holds a chat subscription that sets the models they may use, their quotas and the storage of their conversations, projects and attachments, and the owner governs subscriptions and the policies for agents and subagents.
 
-A person signs in with their MemorySmith account and, under the chat subscription the owner granted them, talks to Bedrock models that call MemorySmith's tools, inside a notebook and an agent profile when they choose, with projects, attachments, and teams of agent profiles that delegate to each other; what they may do is in [`docs/PRD.md` §7](docs/PRD.md#7-features-and-rules). Staging answers on `chat.stg.memorysmith.app`, paired with MemorySmith staging, and production on `chat.memorysmith.app`, paired with MemorySmith production.
+A person signs in with their MemorySmith account and, under the chat subscription the owner granted them, talks to Bedrock models that call MemorySmith's tools, inside a notebook and an agent profile when they choose, with projects, attachments, and teams of models a conversation's agent delegates parts of a task to; what they may do is in [`docs/PRD.md` §7](docs/PRD.md#7-features-and-rules). Staging answers on `chat.stg.memorysmith.app`, paired with MemorySmith staging, and production on `chat.memorysmith.app`, paired with MemorySmith production.
 
 ## Start
 

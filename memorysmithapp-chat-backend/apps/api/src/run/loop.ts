@@ -1,6 +1,6 @@
 /**
  * One run: the person's message answered by a model, which may call the
- * MemorySmith tools and delegate to the members of its team, under the
+ * MemorySmith tools and delegate to the models of its team, under the
  * guardrail (INV-10), within the usage quota and the team's limits, until it
  * ends its turn, is stopped, or is refused.
  *
@@ -9,7 +9,7 @@
  * run that fails keeps what it already did.
  */
 
-import { delegationOf, memberNotebooksOf, toolAllowed, type DelegationLimits, type Member, type Team } from '../domain/teams.js';
+import { delegationOf, toolAllowed, type Team } from '../domain/teams.js';
 import { costOf, modelOf, type CatalogModel } from '../domain/catalog.js';
 import { mayUse, type Subscription } from '../domain/subscription.js';
 import { outOfScope, scopeOf } from '../domain/notebooks.js';
@@ -18,7 +18,7 @@ import type { ContentBlock, Message, Model, SystemContentBlock, Tool } from '../
 import { MODEL_ERROR_MESSAGES, modelErrorOf } from '../bedrock/model.js';
 import type { McpSession, McpTool } from '../mcp/client.js';
 import type { Attachment, CallRecord, Conversation, StoredBlock, StoredMessage, SubscriptionData } from '../store/data.js';
-import { contextOf, NOT_KEPT, NOT_KEPT_TEXT, profileListOf, systemTextOf, type ContextSection } from './context.js';
+import { contextOf, delegatedPreambleOf, NOT_KEPT, NOT_KEPT_TEXT, systemTextOf, type ContextSection } from './context.js';
 
 export type RunEvent =
   | { type: 'context'; sections: ContextSection[]; depth: number; delegation: string | null }
@@ -43,7 +43,7 @@ export interface RunInput {
   readonly conversation: Conversation;
   readonly projectInstructions: string | null;
   readonly attachments: readonly Attachment[];
-  /** The team that answers the conversation; null when one agent does. */
+  /** The team the conversation delegates to; null for none. */
   readonly team: Team | null;
   readonly model: string;
   readonly text: string;
@@ -68,7 +68,7 @@ export interface RunOutcome {
   readonly costUsd: number;
 }
 
-export const DELEGATE_TOOL = 'delegate_to_agent';
+export const DELEGATE_TOOL = 'delegate_to_model';
 export const MAX_STEPS = 25;
 const SUBAGENT_MAX_STEPS = 15;
 
@@ -132,24 +132,24 @@ function toolsOf(tools: readonly McpTool[], team: Team | null): Tool[] {
     }));
 }
 
-/** The delegation tool, naming the members a level may reach by their profiles' names and descriptions (RN-DEL-001). */
-function delegateToolOf(targets: readonly Member[], descriptions: ReadonlyMap<string, string>): Tool {
+/** The delegation tool, naming the models of the team a level may delegate to (RN-DEL-001). */
+function delegateToolOf(models: readonly CatalogModel[]): Tool {
   return {
     toolSpec: {
       name: DELEGATE_TOOL,
       description: [
-        'Delegates a part of the task to a member of your team, which works as its agent profile on its own model and answers with its result.',
-        'The members you may delegate to:',
-        ...targets.map((m) => `- ${m.profile.name}: ${descriptions.get(m.profile.name) || 'no description'} (model: ${m.model})`),
+        'Delegates a part of the task to another model of your team, which works as you, with your context and tools, and answers with its result.',
+        'The models you may delegate to:',
+        ...models.map((m) => `- ${m.id}: ${m.name}`),
       ].join('\n'),
       inputSchema: {
         json: {
           type: 'object',
           properties: {
-            agent: { type: 'string', enum: targets.map((m) => m.profile.name), description: 'The member to delegate to, by the name of its profile.' },
-            task: { type: 'string', description: 'What the member must do, in full: it sees nothing else of this conversation.' },
+            model: { type: 'string', enum: models.map((m) => m.id), description: 'The model to delegate to.' },
+            task: { type: 'string', description: 'What it must do, in full: it sees nothing of this conversation but the task.' },
           },
-          required: ['agent', 'task'],
+          required: ['model', 'task'],
         } as never,
       },
     },
@@ -166,8 +166,6 @@ interface Budget {
 interface Level {
   readonly depth: number;
   readonly delegation: string | null;
-  /** The member of the team this level works as; null for the conversation's own level. */
-  readonly member: Member | null;
   readonly model: CatalogModel;
   readonly system: string;
   /** The titles of the sections the system was assembled from. */
@@ -185,13 +183,10 @@ export async function run(input: RunInput, deps: RunDeps): Promise<RunOutcome> {
   const now = deps.now ?? (() => new Date());
   const budget: Budget = { delegated: 0, spent: 0 };
   const team = input.team;
-  const limits: DelegationLimits | null = team?.delegation ?? null;
+  const limits = team?.delegation ?? null;
   let conversation = input.conversation;
-  // The notebooks of the conversation, and those of its team's members, hold every level of the run (RN-NBK-003).
-  const scope = scopeOf({
-    notebook: team?.lead.profile?.notebook ?? input.conversation.notebook,
-    readNotebooks: [...(input.conversation.readNotebooks ?? []), ...memberNotebooksOf(team)],
-  });
+  // The notebooks of the conversation hold every level of the run (RN-NBK-003).
+  const scope = scopeOf({ notebook: input.conversation.notebook, readNotebooks: input.conversation.readNotebooks ?? [] });
   const inference = input.conversation.inference ?? null;
 
   /** The failure of the conversation's own level, kept after the person's message (RN-CHAT-004). */
@@ -202,8 +197,8 @@ export async function run(input: RunInput, deps: RunDeps): Promise<RunOutcome> {
   };
 
   const model = modelOf(input.model);
-  if (!model || !mayUse(input.subscription, input.model) || (team && team.lead.model !== input.model)) {
-    emitError('model_not_allowed', `The model ${input.model} is not allowed here: pick one your subscription allows, or the one your team leads on.`, 0, null);
+  if (!model || !mayUse(input.subscription, input.model)) {
+    emitError('model_not_allowed', `The model ${input.model} is not allowed here: pick one your subscription allows.`, 0, null);
     return { stopReason: 'refused', conversation, costUsd: 0 };
   }
 
@@ -229,7 +224,7 @@ export async function run(input: RunInput, deps: RunDeps): Promise<RunOutcome> {
       return `Your subscription used its usage quota of ${dollars(input.subscription.usageQuotaUsd)} for this month. It renews on ${renewalOf(now())}.`;
     }
     if (why === 'agent_budget') {
-      return `This conversation reached the budget of the team "${team?.name}", ${dollars(team?.budgetUsd ?? 0)}. Start a new conversation to go on.`;
+      return `This conversation reached the budget its team "${team?.name}" gives it, ${dollars(team?.budgetUsd ?? 0)}. Start a new conversation to go on.`;
     }
     return `The delegations of this run spent their budget, ${dollars(limits?.budgetUsd ?? 0)}.`;
   };
@@ -302,7 +297,7 @@ export async function run(input: RunInput, deps: RunDeps): Promise<RunOutcome> {
               model: level.model.id,
               conversationId: conversation.id,
               projectId: conversation.projectId,
-              agent: level.member?.profile.name ?? team?.lead.profile?.name ?? null,
+              agent: conversation.profile ?? null,
               depth: level.depth,
               ...event.usage,
               guardrailUnits: event.guardrailUnits,
@@ -386,7 +381,7 @@ export async function run(input: RunInput, deps: RunDeps): Promise<RunOutcome> {
       if (await stopped()) return resultOf(use.toolUseId, STOPPED_TEXT, true, true, undefined, true);
       let input = use.input;
       // The profile of the conversation is the profile of its every Work session (RN-CTX-003).
-      const profile = level.member ? level.member.profile.name : (conversationProfile ?? null);
+      const profile = conversation.profile ?? null;
       if (use.name === 'begin_work' && profile && typeof input === 'object' && input !== null && !(input as Record<string, unknown>)['profile']) {
         input = { ...(input as Record<string, unknown>), profile };
       }
@@ -427,78 +422,47 @@ export async function run(input: RunInput, deps: RunDeps): Promise<RunOutcome> {
     args: Record<string, unknown>,
     ordinal: number,
   ): Promise<{ text: string; isError: boolean; meta?: Record<string, unknown> }> => {
-    const targetName = typeof args['agent'] === 'string' ? args['agent'] : '';
+    const target = typeof args['model'] === 'string' ? args['model'] : '';
     const task = typeof args['task'] === 'string' ? args['task'].trim() : '';
-    const decision = delegationOf({
-      team,
-      delegator: level.member,
-      depth: level.depth,
-      targetName,
-      subscription: input.subscription,
-      spent: budget.delegated,
-      ordinal,
-    });
+    const decision = delegationOf({ team, depth: level.depth, targetModel: target, subscription: input.subscription, spent: budget.delegated, ordinal });
     if (!decision.ok) return { text: `Delegation refused: ${decision.reason}`, isError: true };
     if (!task) return { text: 'Delegation refused: the task is empty.', isError: true };
-    const member = decision.member;
-    const targetModel = modelOf(member.model);
-    if (!targetModel) return { text: `Delegation refused: the model ${member.model} is not in the catalog.`, isError: true };
+    const targetModel = modelOf(decision.model);
+    if (!targetModel) return { text: `Delegation refused: the model ${decision.model} is not in the catalog.`, isError: true };
     const depth = level.depth + 1;
-    deps.emit({ type: 'delegation', id, agent: member.profile.name, model: targetModel.id, task, depth });
+    deps.emit({ type: 'delegation', id, agent: conversation.profile ?? targetModel.name, model: targetModel.id, task, depth });
 
-    const sections = await contextOf({
-      session: deps.session,
-      environment: input.environment,
-      email: input.email,
-      model: targetModel,
-      notebook: member.profile.notebook,
-      profile: member.profile.name,
-      projectInstructions: null,
-      team,
-      delegation: { as: member.profile.name, by: level.member ? `"${level.member.profile.name}"` : 'The lead of the team', depth },
-      today: now().toISOString().slice(0, 10),
-      attachmentNote: null,
-    });
+    // A delegation works as the conversation's agent: its context, with a preamble of its own (RN-DEL-003).
+    const sections: ContextSection[] = [
+      { source: 'chat', title: 'MemorySmith Chat', text: delegatedPreambleOf({ environment: input.environment, model: targetModel, depth, today: now().toISOString().slice(0, 10) }) },
+      ...conversationSections.slice(1),
+    ];
     deps.emit({ type: 'context', sections, depth, delegation: id });
-    const others = (team?.members ?? []).filter((m) => m !== member);
-    const canDelegate = limits !== null && depth < limits.maxDepth && others.length > 0;
+    const canDelegate = limits !== null && depth < limits.maxDepth;
     const before = budget.delegated;
     const outcome = await runLevel({
       depth,
       delegation: id,
-      member,
       model: targetModel,
       system: systemTextOf(sections),
       sections: sections.map((section) => section.title),
       messages: [{ role: 'user', content: [{ text: task }] }],
-      tools: [...toolsOf(deps.session.tools, team), ...(canDelegate ? [delegateToolOf(others, await descriptionsOf())] : [])],
+      tools: [...toolsOf(deps.session.tools, team), ...(canDelegate ? [delegateToolOf(teamModels)] : [])],
       maxSteps: SUBAGENT_MAX_STEPS,
       guarded: null,
       keep: async () => {},
     });
-    const meta = { agent: member.profile.name, model: targetModel.id, costUsd: budget.delegated - before, reason: outcome.reason };
+    const meta = { agent: conversation.profile ?? null, model: targetModel.id, costUsd: budget.delegated - before, reason: outcome.reason };
     if (outcome.reason !== 'end_turn') {
-      return { text: `The member "${member.profile.name}" ended without finishing (${outcome.reason}).${outcome.text ? ` Its last text: ${outcome.text}` : ''}`, isError: true, meta };
+      return { text: `The delegation to ${targetModel.name} ended without finishing (${outcome.reason}).${outcome.text ? ` Its last text: ${outcome.text}` : ''}`, isError: true, meta };
     }
-    return { text: outcome.text || '(The member answered nothing.)', isError: false, meta };
+    return { text: outcome.text || '(It answered nothing.)', isError: false, meta };
   };
 
-  /** The descriptions of the members' profiles, read once a run from MemorySmith and kept nowhere. */
-  let descriptions: Promise<Map<string, string>> | null = null;
-  const descriptionsOf = () => {
-    descriptions ??= Promise.all(
-      memberNotebooksOf(team).map(async (notebook) => {
-        const outcome = await deps.session.call('list_agent_profiles', { notebook });
-        return outcome.isError ? [] : profileListOf(outcome.text);
-      }),
-    ).then((lists) => new Map(lists.flat().map((p) => [p.name, p.description])));
-    return descriptions;
-  };
+  const teamModels = (team?.models ?? []).flatMap((id) => modelOf(id) ?? []);
 
   // ---- The conversation's own level ------------------------------------------------
 
-  const conversationProfile = team ? (team.lead.profile?.name ?? null) : conversation.profile;
-  const notebook = team?.lead.profile?.notebook ?? conversation.notebook;
 
   const readable = input.attachments.filter((a) => a.state === 'ready' && ((a.kind === 'document' && model.documents) || (a.kind === 'image' && model.images)));
   const unreadable = input.attachments.filter((a) => a.state === 'ready' && !readable.includes(a));
@@ -506,16 +470,16 @@ export async function run(input: RunInput, deps: RunDeps): Promise<RunOutcome> {
     ? `${model.name} cannot read these attachments of the conversation, which are left out: ${unreadable.map((a) => a.name).join(', ')}.`
     : null;
 
-  let sections: ContextSection[];
+  let conversationSections: ContextSection[];
   try {
-    sections = await contextOf({
+    conversationSections = await contextOf({
       session: deps.session,
       environment: input.environment,
       email: input.email,
       model,
-      notebook,
+      notebook: conversation.notebook,
       readNotebooks: conversation.readNotebooks ?? [],
-      profile: conversationProfile,
+      profile: conversation.profile ?? null,
       projectInstructions: input.projectInstructions,
       team,
       today: now().toISOString().slice(0, 10),
@@ -525,6 +489,7 @@ export async function run(input: RunInput, deps: RunDeps): Promise<RunOutcome> {
     emitError('memorysmith', error instanceof Error ? error.message : 'MemorySmith did not answer.', 0, null);
     return { stopReason: 'error', conversation, costUsd: 0 };
   }
+  const sections = conversationSections;
   deps.emit({ type: 'context', sections, depth: 0, delegation: null });
 
   const history = historyOf(await deps.data.messages(conversation.id));
@@ -543,12 +508,11 @@ export async function run(input: RunInput, deps: RunDeps): Promise<RunOutcome> {
   const messages = normalize([...history, messageOf(userMessage)]);
   if (blocks.length > 0 && messages[0]) messages[0] = { role: 'user', content: [...blocks, ...(messages[0].content ?? [])] };
 
-  const delegates = limits && team && team.members.length > 0 ? [delegateToolOf(team.members, await descriptionsOf())] : [];
+  const delegates = team && teamModels.length > 0 ? [delegateToolOf(teamModels)] : [];
   const tools = [...toolsOf(deps.session.tools, team), ...delegates];
   const outcome = await runLevel({
     depth: 0,
     delegation: null,
-    member: null,
     model,
     system: systemTextOf(sections),
     sections: sections.map((section) => section.title),

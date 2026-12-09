@@ -29,13 +29,13 @@ The chat is four projects in one pnpm workspace — a frontend, a backend, the i
  owner ── pnpm tools ── DynamoDB (subscriptions, usage), Cognito of MemorySmith (whose account an address is)
 ```
 
-One host serves both the page and the API, the API under `/api` ([ADR-004](#adr-004-the-page-and-the-api-on-one-host-the-api-a-function-url-behind-the-distribution)). The page is a single-page app, React 19 built by Vite, that reads at runtime from `/config.json` the environment, the version, the commit and the MemorySmith it pairs with, asks the API who is signed in, and draws the workspace with MemorySmith's components, copied from `memorysmithapp-frontend` — its tokens, button, header, user menu, segmented control, chips, tabs, fields, sign-in card and environment banner — so both read as one product: a header with the search over the conversations and the account menu, and under it the menu of the product, the conversations, the teams and the usage; the conversations grouped by day with their cost, the conversation open with its composer, and its settings behind a gear, where combos choose its notebooks and who answers it (`src/components/Combo.tsx`); outside production, the environment and the version in the last row of the window. The API is one Lambda function on Node.js 24, a Hono app under `/api`:
+One host serves both the page and the API, the API under `/api` ([ADR-004](#adr-004-the-page-and-the-api-on-one-host-the-api-a-function-url-behind-the-distribution)). The page is a single-page app, React 19 built by Vite, that reads at runtime from `/config.json` the environment, the version, the commit and the MemorySmith it pairs with, asks the API who is signed in, and draws the workspace with MemorySmith's components, copied from `memorysmithapp-frontend` — its tokens, button, header, user menu, segmented control, chips, tabs, fields, sign-in card and environment banner — so both read as one product: a header with the search over the conversations and the account menu, and under it the menu of the product, the conversations, the teams and the usage; the conversations grouped by day with their cost, the conversation open with its composer, and its settings behind a gear, where combos choose its notebooks, its agent, its model and its team (`src/components/Combo.tsx`); outside production, the environment and the version in the last row of the window. The API is one Lambda function on Node.js 24, a Hono app under `/api`:
 
 - it signs people in as a connector of MemorySmith's MCP server, and keeps their tokens ([ADR-007](#adr-007-sign-in-as-a-connector-of-memorysmith));
 - it admits a person by the chat subscription their token resolves to, and opens only that subscription's data, in DynamoDB and S3 ([ADR-008](#adr-008-the-data-of-a-subscription-in-dynamodb-and-s3-under-its-key), [INV-09](#inv-09-every-key-of-the-data-starts-with-the-subscription));
 - it runs a conversation: the context read from MemorySmith, the model called through Bedrock, the MemorySmith tools called with the person's token, the run streamed to the page as server-sent events ([ADR-009](#adr-009-a-client-of-the-mcp-server-of-its-own-with-the-persons-token));
 - every model call goes through the guardrail ([ADR-010](#adr-010-one-guardrail-per-environment-on-every-call), [INV-10](#inv-10-every-model-call-carries-the-guardrail)) and an application inference profile of the chat's ([ADR-011](#adr-011-an-application-inference-profile-per-model-and-environment)), metered against the usage quota;
-- a conversation is answered by one agent profile on a model, or by a team of profiles whose limits the chat enforces, the lead delegating to the members ([ADR-016](#adr-016-a-team-of-memorysmiths-profiles-answers-a-conversation-in-place-of-an-agent-definition)).
+- a conversation is answered by its agent, a profile of its main notebook on the model it chose, which may delegate parts of a task to the models of a team, under limits the chat enforces ([ADR-017](#adr-017-a-team-is-the-models-a-conversations-agent-delegates-to-independent-of-its-notebooks-and-profile)).
 
 The owner grants and reads subscriptions with `pnpm tools`, from a workstation ([ADR-014](#adr-014-the-owners-command-line-a-fourth-project)).
 
@@ -386,4 +386,22 @@ Each record has an identifier, never reused; its context, decision, rationale an
   - Agent definitions kept under `AGENT#` before this record are no longer read. A conversation that named one, by `agentId`, is answered by one agent.
   - A member's profile that MemorySmith no longer has reads as an error in its context, not refused when the team is saved.
   - Deleting a team leaves its conversations unable to run until another is chosen.
+- **Date:** 2026-12-09. **Status:** Superseded by ADR-017. **Origin:** #28.
+
+### ADR-017 A team is the models a conversation's agent delegates to, independent of its notebooks and profile
+
+- **Context:** under ADR-016 a team named a lead and members, each a profile of a notebook on a model, and choosing it fixed the conversation's main notebook, profile and model. The owner, checking it on staging, found no reason to tie a team to a notebook or a profile: they are independent of it (#28).
+- **Decision:**
+  - **A conversation chooses its own** notebooks, agent (a profile of its main notebook, or the default assistant) and model, each on its own, whatever its team (`teamId`).
+  - **A team** is an item under `TEAM#<id>` (`src/domain/teams.ts`): a name, the models it delegates to, one to eight, each once, the tools the conversation may call or all, a budget per conversation or none, and the depth, concurrency and budget of its delegations. It names no notebook, no profile and no description.
+  - **The tool `delegate_to_model {model, task}`** is offered to a conversation with a team, naming its models.
+  - **A delegation** runs as a level of its own on the model named. It works as the conversation's agent: its system prompt is the conversation's context, read once a run, with a preamble of its own in place of the chat's. It is held to the conversation's notebooks.
+  - **The team's limits** bound the whole run, each capped by the subscription's, as in ADR-013.
+- **Rationale:**
+  - What an agent is and which notebooks it works in are the conversation's choice, made in its settings; a team that also chose them made two places say the same thing.
+  - Reusing the conversation's context makes a delegation cost no read of MemorySmith, and makes it work as the agent the person chose.
+- **Consequences:**
+  - Teams saved under ADR-016, with a lead and members, are no longer read: they are left out of the list, and a conversation that named one cannot run until another team, or none, is chosen.
+  - A delegation cannot work as another profile than the conversation's.
+  - Deleting a team leaves its conversations unable to run until another is chosen, or none.
 - **Date:** 2026-12-09. **Status:** Accepted. **Origin:** #28.

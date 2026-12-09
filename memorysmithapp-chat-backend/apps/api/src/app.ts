@@ -409,17 +409,17 @@ export function appOf(settings: Settings, deps: Deps): Hono<Env> {
     const teamId = text(body['teamId'], 64) || null;
     const team = teamId ? await data.team(teamId) : undefined;
     if (teamId && !team) return c.json({ error: 'not_found', message: 'There is no such team.' }, 404);
-    // A team runs on the model its lead runs on; one agent, on the model chosen (RN-CHAT-001).
-    const model = team ? team.lead.model : text(body['model'], 100) || subscription.models[0] || '';
+    // The model, the notebooks and the profile are the conversation's, whatever its team (RN-CHAT-001).
+    const model = text(body['model'], 100) || subscription.models[0] || '';
     if (!mayUse(subscription, model)) {
       return c.json({ error: 'model_not_allowed', message: `The model ${model} is not allowed here.` }, 403);
     }
-    const notebook = team?.lead.profile?.notebook ?? (text(body['notebook'], 64) || null);
+    const notebook = text(body['notebook'], 64) || null;
     const readNotebooks = notebookListOf(body['readNotebooks']).filter((id) => id !== notebook);
     if (readNotebooks.length > MAX_READ_NOTEBOOKS) return c.json({ error: 'invalid', message: `A conversation reads at most ${MAX_READ_NOTEBOOKS} auxiliary notebooks.` }, 400);
     const inference = inferenceOf(body['inference']);
     if (!inference.ok) return c.json({ error: 'invalid', message: inference.reason }, 400);
-    const refused = await notebooksRefused(c.get('accessToken'), team?.lead.profile ? null : notebook, readNotebooks);
+    const refused = await notebooksRefused(c.get('accessToken'), notebook, readNotebooks);
     if (refused) return c.json(refused.body, refused.status);
     const at = new Date().toISOString();
     const conversation: Conversation = {
@@ -430,7 +430,7 @@ export function appOf(settings: Settings, deps: Deps): Hono<Env> {
       notebook,
       readNotebooks,
       inference: inference.settings,
-      profile: team ? (team.lead.profile?.name ?? null) : text(body['profile'], 120) || null,
+      profile: text(body['profile'], 120) || null,
       model,
       messageCount: 0,
       bytes: 0,
@@ -463,28 +463,17 @@ export function appOf(settings: Settings, deps: Deps): Hono<Env> {
       const chosen = teamId ? await data.team(teamId) : undefined;
       if (teamId && !chosen) return c.json({ error: 'not_found', message: 'There is no such team.' }, 404);
       next = { ...next, teamId };
-      // Under a team, the lead says the model, the main notebook and the profile.
-      if (chosen) {
-        next = { ...next, model: chosen.lead.model, profile: chosen.lead.profile?.name ?? null, ...(chosen.lead.profile ? { notebook: chosen.lead.profile.notebook } : {}) };
-      }
     }
-    const team = next.teamId ? await data.team(next.teamId) : undefined;
-    if ('model' in body) {
-      const model = text(body['model'], 100);
-      if (team && model !== team.lead.model) {
-        return c.json({ error: 'model_not_allowed', message: `A conversation answered by the team ${team.name} runs on ${team.lead.model}, the model its lead runs on.` }, 403);
-      }
-      next = { ...next, model };
-    }
+    if ('model' in body) next = { ...next, model: text(body['model'], 100) };
     if (!mayUse(subscription, next.model)) {
       return c.json({ error: 'model_not_allowed', message: `The model ${next.model} is not allowed here.` }, 403);
     }
-    const notebookChanged = 'notebook' in body && !team?.lead.profile;
+    const notebookChanged = 'notebook' in body;
     if (notebookChanged) {
       const notebook = text(body['notebook'], 64) || null;
       next = { ...next, notebook, ...(notebook !== conversation.notebook ? { profile: null } : {}) };
     }
-    if ('profile' in body && !team) next = { ...next, profile: text(body['profile'], 120) || null };
+    if ('profile' in body) next = { ...next, profile: text(body['profile'], 120) || null };
     if ('readNotebooks' in body || notebookChanged) {
       const readNotebooks = ('readNotebooks' in body ? notebookListOf(body['readNotebooks']) : [...(next.readNotebooks ?? [])]).filter((id) => id !== next.notebook);
       if (readNotebooks.length > MAX_READ_NOTEBOOKS) return c.json({ error: 'invalid', message: `A conversation reads at most ${MAX_READ_NOTEBOOKS} auxiliary notebooks.` }, 400);
@@ -529,9 +518,9 @@ export function appOf(settings: Settings, deps: Deps): Hono<Env> {
         environment: settings.environment,
         email: c.get('identity').email,
         model,
-        notebook: team?.lead.profile?.notebook ?? conversation.notebook,
+        notebook: conversation.notebook,
         readNotebooks: conversation.readNotebooks ?? [],
-        profile: team ? (team.lead.profile?.name ?? null) : conversation.profile,
+        profile: conversation.profile,
         projectInstructions: project?.instructions ?? null,
         team,
         today: new Date().toISOString().slice(0, 10),

@@ -254,12 +254,14 @@ export class SubscriptionData {
 
   // ---- Teams (RN-AGT-001) ---------------------------------------------------
 
+  /** The teams, without those kept before ADR-017, which had a lead and members instead of models. */
   async teams(): Promise<Team[]> {
-    return (await this.table.query(this.keys.root, 'TEAM#')).map((item) => strip<Team>(item)!);
+    return (await this.table.query(this.keys.root, 'TEAM#')).flatMap((item) => (isTeam(item) ? [strip<Team>(item)!] : []));
   }
   async team(id: string): Promise<Team | undefined> {
     const { pk, sk } = this.keys.team(id);
-    return strip<Team>(await this.table.get(pk, sk));
+    const item = await this.table.get(pk, sk);
+    return item && isTeam(item) ? strip<Team>(item) : undefined;
   }
   async putTeam(team: Team): Promise<void> {
     await this.table.put({ ...this.keys.team(team.id), ...team });
@@ -337,4 +339,8 @@ export class SubscriptionData {
     const { pk, sk } = this.keys.run(id);
     return (await this.table.get(pk, sk))?.['stop'] === true;
   }
+}
+
+function isTeam(item: Item): boolean {
+  return Array.isArray(item['models']) && typeof item['delegation'] === 'object' && item['delegation'] !== null;
 }

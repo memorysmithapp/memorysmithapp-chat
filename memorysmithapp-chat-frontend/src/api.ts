@@ -235,26 +235,14 @@ export interface Attachment {
   readonly state: 'pending' | 'ready';
 }
 
-/** A MemorySmith agent profile: the notebook it lives in and its name. */
-export interface ProfileRef {
-  readonly notebook: string;
-  readonly name: string;
-}
-
-export interface Member {
-  readonly profile: ProfileRef;
-  readonly model: string;
-}
-
-/** A team: a profile that leads and profiles that take tasks, each on its model, and the limits the chat enforces. */
+/** A team: the models a conversation's agent may delegate to, and the limits the chat enforces. */
 export interface Team {
   readonly id: string;
   readonly name: string;
-  readonly lead: { readonly profile: ProfileRef | null; readonly model: string };
-  readonly members: readonly Member[];
+  readonly models: readonly string[];
   readonly tools: readonly string[] | null;
   readonly budgetUsd: number | null;
-  readonly delegation: { readonly maxDepth: number; readonly maxConcurrent: number; readonly budgetUsd: number } | null;
+  readonly delegation: { readonly maxDepth: number; readonly maxConcurrent: number; readonly budgetUsd: number };
 }
 
 /** An agent profile of a notebook, with what MemorySmith says it is for. */

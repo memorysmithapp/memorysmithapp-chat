@@ -15,7 +15,7 @@ import {
   type Team,
 } from '../api';
 import { Combo, type ComboOption } from './Combo';
-import { Button, Segmented } from './controls';
+import { Button } from './controls';
 import { AgentProfileIcon, BookIcon, CloseIcon, CpuIcon } from './icons';
 import type { WorkspaceData } from './Workspace';
 
@@ -141,11 +141,9 @@ function useNotebookOption() {
   });
 }
 
-function NotebooksTab({ settings, change, notebooks, data, error }: TabProps & { error: string }) {
+function NotebooksTab({ settings, change, notebooks, error }: TabProps & { error: string }) {
   const { t } = useTranslation();
   const optionOf = useNotebookOption();
-  const team = settings.teamId ? data.teams.find((x) => x.id === settings.teamId) : undefined;
-  const fixed = Boolean(team?.lead.profile);
   const all = notebooks ?? [];
   const byName = (a: NotebookEntry, b: NotebookEntry) => a.name.localeCompare(b.name);
 
@@ -167,14 +165,14 @@ function NotebooksTab({ settings, change, notebooks, data, error }: TabProps & {
       <div className="pair">
         <Combo
           label={t('notebooks.main')}
-          hint={fixed ? t('notebooks.fixedByTeam', { name: team!.name }) : t('notebooks.mainHint')}
+          hint={t('notebooks.mainHint')}
           icon={<BookIcon width={18} height={18} />}
           options={mainOptions}
           value={settings.notebook ?? ''}
           placeholder={t('notebooks.noMain')}
           searchLabel={t('notebooks.search')}
           footer={t('notebooks.mainFoot')}
-          disabled={fixed || notebooks === null}
+          disabled={notebooks === null}
           onChange={(id) => void change({ notebook: id || null, readNotebooks: settings.readNotebooks.filter((n) => n !== id), profile: null })}
         />
         <Combo
@@ -195,7 +193,7 @@ function NotebooksTab({ settings, change, notebooks, data, error }: TabProps & {
   );
 }
 
-// ---- Who answers: one agent, or a team (#28) ----------------------------------------------
+// ---- Who answers: one agent, and the team it may delegate to (#28) -------------------------
 
 export const useForKey = (id: string) => `models.${id.replace(/\./g, '_')}`;
 
@@ -231,18 +229,13 @@ export function useModelOption() {
   });
 }
 
-/** What a team is, in a line: who leads, who takes tasks, and its limit. */
-export function useTeamLine() {
+/** What a team is, in a line: the models it delegates to, and its limit. */
+export function useTeamLine(models: readonly CatalogEntry[]) {
   const { t } = useTranslation();
+  const modelName = (id: string) => models.find((m) => m.id === id)?.name ?? id;
   return (team: Team) => ({
-    detail:
-      team.members.length > 0
-        ? t('team.leadsAndTakes', { count: team.members.length, lead: team.lead.profile?.name ?? t('agentTab.defaultAssistant'), members: team.members.map((m) => m.profile.name).join(', ') })
-        : t('team.leadsAlone', { lead: team.lead.profile?.name ?? t('agentTab.defaultAssistant') }),
-    meta: [
-      t('team.agents', { count: 1 + team.members.length }),
-      ...(team.budgetUsd !== null ? [t('team.upTo', { budget: dollars(team.budgetUsd) })] : []),
-    ].join(' · '),
+    detail: t('team.delegatesTo', { models: team.models.map(modelName).join(', ') }),
+    meta: [t('team.models', { count: team.models.length }), ...(team.budgetUsd !== null ? [t('team.upTo', { budget: dollars(team.budgetUsd) })] : [])].join(' · '),
   });
 }
 
@@ -250,21 +243,11 @@ function AgentTab({ settings, change, data, notebooks, nameOf, onClose }: TabPro
   const { t } = useTranslation();
   const models = data.me.subscription!.models;
   const modelOption = useModelOption();
-  const teamLine = useTeamLine();
+  const teamLine = useTeamLine(models);
   const team = settings.teamId ? data.teams.find((x) => x.id === settings.teamId) : undefined;
-  const [mode, setMode] = useState<'agent' | 'team'>(settings.teamId ? 'team' : 'agent');
   const [kept, setKept] = useState(false);
-  const profiles = useProfiles([
-    ...(settings.notebook ? [settings.notebook] : []),
-    ...(team ? [...(team.lead.profile ? [team.lead.profile.notebook] : []), ...team.members.map((m) => m.profile.notebook)] : []),
-  ]);
-  const describe = (notebook: string, name: string) => profiles.get(notebook)?.find((p) => p.name === name)?.description ?? '';
+  const profiles = useProfiles(settings.notebook ? [settings.notebook] : []);
   const modelName = (id: string) => models.find((m) => m.id === id)?.name ?? id;
-
-  const chooseMode = (next: 'agent' | 'team') => {
-    setMode(next);
-    if (next === 'agent' && settings.teamId) void change({ teamId: null });
-  };
 
   const profileOptions: ComboOption[] = [
     { value: '', title: t('agentTab.defaultAssistant'), detail: t('agentTab.defaultAssistantDetail') },
@@ -272,7 +255,10 @@ function AgentTab({ settings, change, data, notebooks, nameOf, onClose }: TabPro
       ? (profiles.get(settings.notebook) ?? []).map((p) => ({ value: p.name, title: p.name, ...(p.description ? { detail: p.description } : {}), group: nameOf(settings.notebook!) }))
       : []),
   ];
-  const teamOptions: ComboOption[] = data.teams.map((x) => ({ value: x.id, title: x.name, ...teamLine(x) }));
+  const teamOptions: ComboOption[] = [
+    { value: '', title: t('agentTab.noTeam'), detail: t('agentTab.noTeamDetail') },
+    ...data.teams.map((x) => ({ value: x.id, title: x.name, ...teamLine(x) })),
+  ];
   const openTeams = () => {
     onClose();
     data.open({ kind: 'teams', ...(team ? { edit: team.id } : {}) });
@@ -282,13 +268,11 @@ function AgentTab({ settings, change, data, notebooks, nameOf, onClose }: TabPro
     setKept(true);
   };
 
-  const who = team ? team.name : settings.profile ?? t('agentTab.defaultAssistant');
   const summary: [string, string][] = [
-    [team ? t('agentTab.team') : t('agentTab.agent'), who],
-    [t('agentTab.model'), team ? t('team.leadOn', { lead: team.lead.profile?.name ?? t('agentTab.defaultAssistant'), model: modelName(team.lead.model) }) : modelName(settings.model)],
-    ...(team && team.members.length > 0
-      ? [[t('agentTab.delegatesTo'), team.members.map((m) => t('team.memberOn', { name: m.profile.name, model: modelName(m.model) })).join('; ')] as [string, string]]
-      : []),
+    [t('agentTab.agent'), settings.profile ?? t('agentTab.defaultAssistant')],
+    [t('agentTab.model'), modelName(settings.model)],
+    [t('agentTab.team'), team ? team.name : t('none')],
+    ...(team ? [[t('agentTab.delegatesTo'), team.models.map(modelName).join(', ')] as [string, string]] : []),
     ...(team?.budgetUsd != null ? [[t('agentTab.limit'), t('team.perConversation', { budget: dollars(team.budgetUsd) })] as [string, string]] : []),
     [t('agentTab.writesIn'), settings.notebook ? nameOf(settings.notebook) : t('none')],
   ];
@@ -296,101 +280,46 @@ function AgentTab({ settings, change, data, notebooks, nameOf, onClose }: TabPro
   return (
     <div className="with-summary">
       <div>
-        <Segmented
-          label={t('agentTab.whoAnswers')}
-          value={mode}
-          onChange={chooseMode}
-          options={(['agent', 'team'] as const).map((m) => ({ value: m, label: t(`agentTab.modes.${m}`) }))}
+        <Combo
+          label={t('agentTab.agent')}
+          hint={settings.notebook ? t('agentTab.agentHint') : t('agentTab.agentNeedsNotebook')}
+          icon={<AgentProfileIcon width={18} height={18} />}
+          options={profileOptions}
+          value={settings.profile ?? ''}
+          placeholder={t('agentTab.defaultAssistant')}
+          searchLabel={t('agentTab.searchProfiles')}
+          footer={t('agentTab.profilesFoot')}
+          disabled={notebooks === null}
+          onChange={(name) => void change({ profile: name || null })}
         />
-        {mode === 'agent' ? (
-          <>
-            <Combo
-              label={t('agentTab.agent')}
-              hint={settings.notebook ? t('agentTab.agentHint') : t('agentTab.agentNeedsNotebook')}
-              icon={<AgentProfileIcon width={18} height={18} />}
-              options={profileOptions}
-              value={settings.profile ?? ''}
-              placeholder={t('agentTab.defaultAssistant')}
-              searchLabel={t('agentTab.searchProfiles')}
-              footer={t('agentTab.profilesFoot')}
-              disabled={notebooks === null}
-              onChange={(name) => void change({ profile: name || null })}
-            />
-            <Combo
-              label={t('agentTab.model')}
-              hint={t('agentTab.modelHint')}
-              icon={<CpuIcon width={18} height={18} />}
-              options={models.map(modelOption)}
-              value={settings.model}
-              placeholder={t('agentTab.model')}
-              searchLabel={t('agentTab.searchModels')}
-              footer={t('agentTab.modelsFoot')}
-              onChange={(model) => void change({ model })}
-            />
-          </>
-        ) : (
-          <>
-            {data.teams.length === 0 ? (
-              <div className="callout">
-                <p>{t('agentTab.noTeams')}</p>
-                <Button small onClick={openTeams}>
-                  {t('team.new')}
-                </Button>
-              </div>
-            ) : (
-              <Combo
-                label={t('agentTab.team')}
-                hint={t('agentTab.teamHint')}
-                icon={<AgentProfileIcon width={18} height={18} />}
-                options={teamOptions}
-                value={settings.teamId}
-                placeholder={t('agentTab.pickTeam')}
-                searchLabel={t('agentTab.searchTeams')}
-                onChange={(teamId) => {
-                  const chosen = data.teams.find((x) => x.id === teamId)!;
-                  // The lead says the model, and the main notebook and the profile when it has one.
-                  void change({
-                    teamId,
-                    model: chosen.lead.model,
-                    profile: chosen.lead.profile?.name ?? null,
-                    ...(chosen.lead.profile ? { notebook: chosen.lead.profile.notebook, readNotebooks: settings.readNotebooks.filter((n) => n !== chosen.lead.profile!.notebook) } : {}),
-                  });
-                }}
-              />
-            )}
-            {team && (
-              <div className="box">
-                <h3>{t('agentTab.whoDoesWhat')}</h3>
-                <ul className="who-does-what">
-                  <li>
-                    <span className="role">{t('team.leads')}</span>
-                    <span>
-                      <strong>{team.lead.profile?.name ?? t('agentTab.defaultAssistant')}</strong>
-                      <span className="detail">{team.lead.profile ? describe(team.lead.profile.notebook, team.lead.profile.name) : t('agentTab.defaultAssistantDetail')}</span>
-                    </span>
-                    <span>{modelName(team.lead.model)}</span>
-                  </li>
-                  {team.members.map((m) => (
-                    <li key={m.profile.name}>
-                      <span className="role">{t('team.takesTasks')}</span>
-                      <span>
-                        <strong>{m.profile.name}</strong>
-                        <span className="detail">{describe(m.profile.notebook, m.profile.name)}</span>
-                      </span>
-                      <span>{modelName(m.model)}</span>
-                    </li>
-                  ))}
-                </ul>
-                <div className="card-actions">
-                  <button className="link-button" onClick={openTeams}>
-                    {t('agentTab.editTeam')}
-                  </button>
-                  <span className="field-hint">{t('agentTab.editTeamHint')}</span>
-                </div>
-              </div>
-            )}
-          </>
-        )}
+        <Combo
+          label={t('agentTab.model')}
+          hint={t('agentTab.modelHint')}
+          icon={<CpuIcon width={18} height={18} />}
+          options={models.map(modelOption)}
+          value={settings.model}
+          placeholder={t('agentTab.model')}
+          searchLabel={t('agentTab.searchModels')}
+          footer={t('agentTab.modelsFoot')}
+          onChange={(model) => void change({ model })}
+        />
+        <Combo
+          label={t('agentTab.team')}
+          hint={t('agentTab.teamHint')}
+          icon={<CpuIcon width={18} height={18} />}
+          options={teamOptions}
+          value={settings.teamId ?? ''}
+          placeholder={t('agentTab.noTeam')}
+          searchLabel={t('agentTab.searchTeams')}
+          footer={data.teams.length === 0 ? t('agentTab.noTeams') : t('agentTab.teamsFoot')}
+          onChange={(teamId) => void change({ teamId: teamId || null })}
+        />
+        <div className="card-actions">
+          <button className="link-button" onClick={openTeams}>
+            {team ? t('agentTab.editTeam') : t('agentTab.manageTeams')}
+          </button>
+          {team && <span className="field-hint">{t('agentTab.editTeamHint')}</span>}
+        </div>
         <div className="card-actions">
           <Button onClick={keep}>{t('agentTab.keep')}</Button>
           {kept && (
