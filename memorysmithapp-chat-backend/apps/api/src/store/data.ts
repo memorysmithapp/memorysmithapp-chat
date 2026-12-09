@@ -1,11 +1,11 @@
 /**
  * The data of one subscription: its projects, conversations and messages,
- * attachments, agent definitions, usage and runs. Opened with the subscription
+ * attachments, teams, usage and runs. Opened with the subscription
  * the API resolved from the token, it writes no key that does not start with
  * it (INV-09).
  */
 
-import type { AgentDefinition } from '../domain/agents.js';
+import type { Team } from '../domain/teams.js';
 import type { InferenceSettings } from '../domain/notebooks.js';
 import { Keys, newId } from '../domain/keys.js';
 import { monthOf } from '../domain/usage.js';
@@ -23,14 +23,15 @@ export interface Conversation {
   readonly id: string;
   readonly title: string;
   readonly projectId: string | null;
-  readonly agentId: string | null;
+  /** The team that answers it; null, or absent on a conversation kept before teams, when one agent does. */
+  readonly teamId?: string | null;
   /** The main MemorySmith notebook, which the conversation reads and writes, by its identifier. */
   readonly notebook: string | null;
   /** The auxiliary notebooks, which it only reads; absent on a conversation kept before they existed. */
   readonly readNotebooks?: readonly string[];
   /** What it sends to Bedrock beside the messages; absent means the defaults. */
   readonly inference?: InferenceSettings | null;
-  /** The agent profile of that notebook it works as, when no agent definition names one. */
+  /** The agent profile of that notebook it works as, when no team answers it. */
   readonly profile: string | null;
   readonly model: string;
   readonly messageCount: number;
@@ -251,20 +252,20 @@ export class SubscriptionData {
     return `${this.keys.subscriptionId}/${attachmentId}`;
   }
 
-  // ---- Agent definitions -----------------------------------------------------
+  // ---- Teams (RN-AGT-001) ---------------------------------------------------
 
-  async agents(): Promise<AgentDefinition[]> {
-    return (await this.table.query(this.keys.root, 'AGENT#')).map((item) => strip<AgentDefinition>(item)!);
+  async teams(): Promise<Team[]> {
+    return (await this.table.query(this.keys.root, 'TEAM#')).map((item) => strip<Team>(item)!);
   }
-  async agent(id: string): Promise<AgentDefinition | undefined> {
-    const { pk, sk } = this.keys.agent(id);
-    return strip<AgentDefinition>(await this.table.get(pk, sk));
+  async team(id: string): Promise<Team | undefined> {
+    const { pk, sk } = this.keys.team(id);
+    return strip<Team>(await this.table.get(pk, sk));
   }
-  async putAgent(agent: AgentDefinition): Promise<void> {
-    await this.table.put({ ...this.keys.agent(agent.id), ...agent });
+  async putTeam(team: Team): Promise<void> {
+    await this.table.put({ ...this.keys.team(team.id), ...team });
   }
-  async deleteAgent(id: string): Promise<void> {
-    const { pk, sk } = this.keys.agent(id);
+  async deleteTeam(id: string): Promise<void> {
+    const { pk, sk } = this.keys.team(id);
     await this.table.delete(pk, sk);
   }
 

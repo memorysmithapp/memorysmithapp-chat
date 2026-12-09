@@ -44,7 +44,7 @@ export function ConversationView({ id, data, send: initial }: { id: string | nul
 
   const settings = conversation ? settingsOf(conversation) : draft;
   const subscription = data.me.subscription!;
-  const agent = settings.agentId ? data.agents.find((a) => a.id === settings.agentId) : undefined;
+  const team = settings.teamId ? data.teams.find((x) => x.id === settings.teamId) : undefined;
   const model = subscription.models.find((m) => m.id === settings.model);
   const balance = Math.max(0, subscription.usage.quotaUsd - subscription.usage.costUsd);
 
@@ -221,7 +221,7 @@ export function ConversationView({ id, data, send: initial }: { id: string | nul
             {conversation && <Attachments owner={{ conversationId: conversation.id }} onChanged={data.refresh} compact />}
             <Button small title={t('conversation.agentChipHint')} onClick={() => setGear('agent')}>
               <AgentProfileIcon width={14} height={14} />
-              {agent ? agent.name : (model?.name ?? settings.model)}
+              {team ? team.name : [settings.profile, model?.name ?? settings.model].filter(Boolean).join(' · ')}
               <ChevronDownIcon width={12} height={12} />
             </Button>
             <span className="composer-balance">{t('conversation.balance', { amount: dollars(balance) })}</span>

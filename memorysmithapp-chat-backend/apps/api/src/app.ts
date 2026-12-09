@@ -11,7 +11,7 @@
 import { Hono, type Context } from 'hono';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import { streamSSE } from 'hono/streaming';
-import { agentInputOf, type AgentDefinition } from './domain/agents.js';
+import { teamInputOf, type Team } from './domain/teams.js';
 import { attachmentTypeOf, MAX_READ_ATTACHMENTS, UPLOAD_SECONDS } from './domain/attachments.js';
 import { CATALOG, modelOf } from './domain/catalog.js';
 import { newId } from './domain/keys.js';
@@ -406,30 +406,31 @@ export function appOf(settings: Settings, deps: Deps): Hono<Env> {
     const body = await jsonOf(c);
     const projectId = text(body['projectId'], 64) || null;
     if (projectId && !(await data.project(projectId))) return c.json({ error: 'not_found', message: 'There is no such project.' }, 404);
-    const agentId = text(body['agentId'], 64) || null;
-    const agent = agentId ? await data.agent(agentId) : undefined;
-    if (agentId && !agent) return c.json({ error: 'not_found', message: 'There is no such agent definition.' }, 404);
-    const model = text(body['model'], 100) || agent?.models[0] || subscription.models[0] || '';
-    if (!mayUse(subscription, model) || (agent && !agent.models.includes(model))) {
+    const teamId = text(body['teamId'], 64) || null;
+    const team = teamId ? await data.team(teamId) : undefined;
+    if (teamId && !team) return c.json({ error: 'not_found', message: 'There is no such team.' }, 404);
+    // A team runs on the model its lead runs on; one agent, on the model chosen (RN-CHAT-001).
+    const model = team ? team.lead.model : text(body['model'], 100) || subscription.models[0] || '';
+    if (!mayUse(subscription, model)) {
       return c.json({ error: 'model_not_allowed', message: `The model ${model} is not allowed here.` }, 403);
     }
-    const notebook = agent?.profile?.notebook ?? (text(body['notebook'], 64) || null);
+    const notebook = team?.lead.profile?.notebook ?? (text(body['notebook'], 64) || null);
     const readNotebooks = notebookListOf(body['readNotebooks']).filter((id) => id !== notebook);
     if (readNotebooks.length > MAX_READ_NOTEBOOKS) return c.json({ error: 'invalid', message: `A conversation reads at most ${MAX_READ_NOTEBOOKS} auxiliary notebooks.` }, 400);
     const inference = inferenceOf(body['inference']);
     if (!inference.ok) return c.json({ error: 'invalid', message: inference.reason }, 400);
-    const refused = await notebooksRefused(c.get('accessToken'), agent?.profile ? null : notebook, readNotebooks);
+    const refused = await notebooksRefused(c.get('accessToken'), team?.lead.profile ? null : notebook, readNotebooks);
     if (refused) return c.json(refused.body, refused.status);
     const at = new Date().toISOString();
     const conversation: Conversation = {
       id: newId(),
       title: text(body['title'], 120) || 'New conversation',
       projectId,
-      agentId,
+      teamId,
       notebook,
       readNotebooks,
       inference: inference.settings,
-      profile: agent?.profile?.name ?? (text(body['profile'], 120) || null),
+      profile: team ? (team.lead.profile?.name ?? null) : text(body['profile'], 120) || null,
       model,
       messageCount: 0,
       bytes: 0,
@@ -457,24 +458,33 @@ export function appOf(settings: Settings, deps: Deps): Hono<Env> {
     let next: Conversation = { ...conversation, title: text(body['title'], 120) || conversation.title, updatedAt: new Date().toISOString() };
 
     // The settings of the gear (RN-CHAT-001, RN-NBK-001, RN-CHAT-005): each one changes only when the body names it.
-    if ('agentId' in body) {
-      const agentId = text(body['agentId'], 64) || null;
-      const agent = agentId ? await data.agent(agentId) : undefined;
-      if (agentId && !agent) return c.json({ error: 'not_found', message: 'There is no such agent definition.' }, 404);
-      next = { ...next, agentId, ...(agent?.profile ? { notebook: agent.profile.notebook, profile: agent.profile.name } : {}) };
-      if (agent && !agent.models.includes(next.model)) next = { ...next, model: agent.models.find((m) => mayUse(subscription, m)) ?? next.model };
+    if ('teamId' in body) {
+      const teamId = text(body['teamId'], 64) || null;
+      const chosen = teamId ? await data.team(teamId) : undefined;
+      if (teamId && !chosen) return c.json({ error: 'not_found', message: 'There is no such team.' }, 404);
+      next = { ...next, teamId };
+      // Under a team, the lead says the model, the main notebook and the profile.
+      if (chosen) {
+        next = { ...next, model: chosen.lead.model, profile: chosen.lead.profile?.name ?? null, ...(chosen.lead.profile ? { notebook: chosen.lead.profile.notebook } : {}) };
+      }
     }
-    if ('model' in body) next = { ...next, model: text(body['model'], 100) };
-    const agent = next.agentId ? await data.agent(next.agentId) : undefined;
-    if (!mayUse(subscription, next.model) || (agent && !agent.models.includes(next.model))) {
+    const team = next.teamId ? await data.team(next.teamId) : undefined;
+    if ('model' in body) {
+      const model = text(body['model'], 100);
+      if (team && model !== team.lead.model) {
+        return c.json({ error: 'model_not_allowed', message: `A conversation answered by the team ${team.name} runs on ${team.lead.model}, the model its lead runs on.` }, 403);
+      }
+      next = { ...next, model };
+    }
+    if (!mayUse(subscription, next.model)) {
       return c.json({ error: 'model_not_allowed', message: `The model ${next.model} is not allowed here.` }, 403);
     }
-    const notebookChanged = 'notebook' in body && !agent?.profile;
+    const notebookChanged = 'notebook' in body && !team?.lead.profile;
     if (notebookChanged) {
       const notebook = text(body['notebook'], 64) || null;
       next = { ...next, notebook, ...(notebook !== conversation.notebook ? { profile: null } : {}) };
     }
-    if ('profile' in body && !agent?.profile) next = { ...next, profile: text(body['profile'], 120) || null };
+    if ('profile' in body && !team) next = { ...next, profile: text(body['profile'], 120) || null };
     if ('readNotebooks' in body || notebookChanged) {
       const readNotebooks = ('readNotebooks' in body ? notebookListOf(body['readNotebooks']) : [...(next.readNotebooks ?? [])]).filter((id) => id !== next.notebook);
       if (readNotebooks.length > MAX_READ_NOTEBOOKS) return c.json({ error: 'invalid', message: `A conversation reads at most ${MAX_READ_NOTEBOOKS} auxiliary notebooks.` }, 400);
@@ -508,7 +518,7 @@ export function appOf(settings: Settings, deps: Deps): Hono<Env> {
     const data = c.get('data');
     const conversation = await data.conversation(c.req.param('id'));
     if (!conversation) return c.json({ error: 'not_found' }, 404);
-    const agent = conversation.agentId ? ((await data.agent(conversation.agentId)) ?? null) : null;
+    const team = conversation.teamId ? ((await data.team(conversation.teamId)) ?? null) : null;
     const model = modelOf(conversation.model);
     if (!model) return c.json({ error: 'model_not_allowed', message: `The model ${conversation.model} is not in the catalog.` }, 409);
     const project = conversation.projectId ? await data.project(conversation.projectId) : undefined;
@@ -519,11 +529,11 @@ export function appOf(settings: Settings, deps: Deps): Hono<Env> {
         environment: settings.environment,
         email: c.get('identity').email,
         model,
-        notebook: agent?.profile?.notebook ?? conversation.notebook,
+        notebook: team?.lead.profile?.notebook ?? conversation.notebook,
         readNotebooks: conversation.readNotebooks ?? [],
-        profile: agent?.profile?.name ?? conversation.profile,
+        profile: team ? (team.lead.profile?.name ?? null) : conversation.profile,
         projectInstructions: project?.instructions ?? null,
-        agent,
+        team,
         today: new Date().toISOString().slice(0, 10),
         attachmentNote: null,
       });
@@ -555,9 +565,8 @@ export function appOf(settings: Settings, deps: Deps): Hono<Env> {
     if ((await data.storageUsed()) >= subscription.storageQuotaBytes) {
       return c.json({ error: 'storage_quota', message: 'Your subscription has no storage left. Delete conversations or attachments to make room.' }, 403);
     }
-    const agents = await data.agents();
-    const agent: AgentDefinition | null = conversation.agentId ? (agents.find((a) => a.id === conversation!.agentId) ?? null) : null;
-    if (conversation.agentId && !agent) return c.json({ error: 'not_found', message: 'The agent definition of this conversation was deleted.' }, 409);
+    const team: Team | null = conversation.teamId ? ((await data.team(conversation.teamId)) ?? null) : null;
+    if (conversation.teamId && !team) return c.json({ error: 'not_found', message: 'The team of this conversation was deleted.' }, 409);
     const project = conversation.projectId ? await data.project(conversation.projectId) : undefined;
     const attachments = (await data.attachments())
       .filter((a) => a.state === 'ready' && (a.conversationId === conversation!.id || (project && a.projectId === project.id)))
@@ -599,8 +608,7 @@ export function appOf(settings: Settings, deps: Deps): Hono<Env> {
             conversation: started,
             projectInstructions: project?.instructions ?? null,
             attachments,
-            agent,
-            agents,
+            team,
             model,
             text: message,
             modelProfiles: settings.modelProfiles,
@@ -722,36 +730,35 @@ export function appOf(settings: Settings, deps: Deps): Hono<Env> {
     return c.json({ deleted: true });
   });
 
-  // ---- Agent definitions (RN-AGT-001, RN-AGT-002) ------------------------------
+  // ---- Teams (RN-AGT-001, RN-AGT-002) -----------------------------------------------
 
-  admitted.get('/agents', async (c) => c.json({ agents: await c.get('data').agents() }));
+  admitted.get('/teams', async (c) => c.json({ teams: await c.get('data').teams() }));
 
-  const saveAgent = async (c: Context<Env>, existing?: AgentDefinition) => {
+  const saveTeam = async (c: Context<Env>, existing?: Team) => {
     const data = c.get('data');
-    const agents = await data.agents();
-    const result = agentInputOf(await jsonOf(c), c.get('subscription'), agents.map((a) => a.id));
+    const result = teamInputOf(await jsonOf(c), c.get('subscription'));
     if (!result.ok) return c.json({ error: 'invalid', message: result.errors.join(' '), errors: result.errors }, 400);
-    if (agents.some((a) => a.name.toLowerCase() === result.input.name.toLowerCase() && a.id !== existing?.id)) {
-      return c.json({ error: 'invalid', message: `There is already an agent named ${result.input.name}.` }, 400);
+    if ((await data.teams()).some((t) => t.name.toLowerCase() === result.input.name.toLowerCase() && t.id !== existing?.id)) {
+      return c.json({ error: 'invalid', message: `There is already a team named ${result.input.name}.` }, 400);
     }
     const at = new Date().toISOString();
-    const agent: AgentDefinition = { ...result.input, id: existing?.id ?? newId(), createdAt: existing?.createdAt ?? at, updatedAt: at };
-    await data.putAgent(agent);
-    return c.json({ agent }, existing ? 200 : 201);
+    const team: Team = { ...result.input, id: existing?.id ?? newId(), createdAt: existing?.createdAt ?? at, updatedAt: at };
+    await data.putTeam(team);
+    return c.json({ team }, existing ? 200 : 201);
   };
 
-  admitted.post('/agents', (c) => saveAgent(c));
+  admitted.post('/teams', (c) => saveTeam(c));
 
-  admitted.put('/agents/:id', async (c) => {
-    const existing = await c.get('data').agent(c.req.param('id'));
+  admitted.put('/teams/:id', async (c) => {
+    const existing = await c.get('data').team(c.req.param('id'));
     if (!existing) return c.json({ error: 'not_found' }, 404);
-    return saveAgent(c, existing);
+    return saveTeam(c, existing);
   });
 
-  admitted.delete('/agents/:id', async (c) => {
+  admitted.delete('/teams/:id', async (c) => {
     const data = c.get('data');
-    if (!(await data.agent(c.req.param('id')))) return c.json({ error: 'not_found' }, 404);
-    await data.deleteAgent(c.req.param('id'));
+    if (!(await data.team(c.req.param('id')))) return c.json({ error: 'not_found' }, 404);
+    await data.deleteTeam(c.req.param('id'));
     return c.json({ deleted: true });
   });
 

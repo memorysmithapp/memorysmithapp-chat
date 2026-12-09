@@ -1,23 +1,23 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { api, dollars, type Agent, type Conversation, type Me, type Project } from '../api';
+import { api, dollars, type Conversation, type Me, type Project, type Team } from '../api';
 import { groupsOf } from '../conversations';
 import type { RuntimeConfig } from '../runtime-config';
 import { AccountMenu } from './AccountMenu';
-import { Agents } from './Agents';
+import { Teams } from './Teams';
 import { BrandMark, Button } from './controls';
 import { ConversationView } from './ConversationView';
 import { AgentProfileIcon, CloseIcon, DashboardIcon, MessageIcon, PlusIcon, SearchIcon } from './icons';
 import { Usage } from './Usage';
 
-export type View = { kind: 'new' } | { kind: 'conversation'; id: string; send?: string } | { kind: 'agents' } | { kind: 'usage' };
+export type View = { kind: 'new' } | { kind: 'conversation'; id: string; send?: string } | { kind: 'teams'; edit?: string } | { kind: 'usage' };
 
 export interface WorkspaceData {
   readonly me: Me;
   readonly config: RuntimeConfig;
   readonly projects: Project[];
   readonly conversations: Conversation[];
-  readonly agents: Agent[];
+  readonly teams: Team[];
   readonly refresh: () => Promise<void>;
   readonly open: (view: View) => void;
 }
@@ -31,7 +31,7 @@ export function Workspace({ me, config, onSignOut, onChanged }: { me: Me; config
   const { t } = useTranslation();
   const [projects, setProjects] = useState<Project[]>([]);
   const [conversations, setConversations] = useState<Conversation[]>([]);
-  const [agents, setAgents] = useState<Agent[]>([]);
+  const [teams, setTeams] = useState<Team[]>([]);
   const [view, setView] = useState<View>({ kind: 'new' });
   const [query, setQuery] = useState('');
   const search = useRef<HTMLInputElement>(null);
@@ -40,11 +40,11 @@ export function Workspace({ me, config, onSignOut, onChanged }: { me: Me; config
     const [p, c, a] = await Promise.all([
       api<{ projects: Project[] }>('/api/projects'),
       api<{ conversations: Conversation[] }>('/api/conversations'),
-      api<{ agents: Agent[] }>('/api/agents'),
+      api<{ teams: Team[] }>('/api/teams'),
     ]);
     setProjects(p.projects);
     setConversations(c.conversations);
-    setAgents(a.agents);
+    setTeams(a.teams);
   }, []);
 
   useEffect(() => {
@@ -66,12 +66,12 @@ export function Workspace({ me, config, onSignOut, onChanged }: { me: Me; config
     await Promise.all([refresh(), onChanged()]);
   }, [refresh, onChanged]);
 
-  const data: WorkspaceData = { me, config, projects, conversations, agents, refresh: refreshAll, open: setView };
+  const data: WorkspaceData = { me, config, projects, conversations, teams, refresh: refreshAll, open: setView };
   const inConversations = view.kind === 'new' || view.kind === 'conversation';
   const groups = groupsOf(conversations, query, new Date());
   const menu = [
     { key: 'conversations', label: t('nav.conversations'), Icon: MessageIcon, active: inConversations, go: () => setView({ kind: 'new' }) },
-    { key: 'agents', label: t('nav.agents'), Icon: AgentProfileIcon, active: view.kind === 'agents', go: () => setView({ kind: 'agents' }) },
+    { key: 'teams', label: t('nav.teams'), Icon: AgentProfileIcon, active: view.kind === 'teams', go: () => setView({ kind: 'teams' }) },
     { key: 'usage', label: t('nav.usage'), Icon: DashboardIcon, active: view.kind === 'usage', go: () => setView({ kind: 'usage' }) },
   ];
 
@@ -164,7 +164,7 @@ export function Workspace({ me, config, onSignOut, onChanged }: { me: Me; config
             {view.kind === 'conversation' && <ConversationView key={view.id} id={view.id} data={data} send={view.send} />}
           </div>
         )}
-        {view.kind === 'agents' && <Agents data={data} />}
+        {view.kind === 'teams' && <Teams key={view.edit ?? ''} data={data} {...(view.edit ? { edit: view.edit } : {})} />}
         {view.kind === 'usage' && <Usage data={data} />}
       </main>
     </div>

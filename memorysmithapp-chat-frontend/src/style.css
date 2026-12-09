@@ -1621,66 +1621,337 @@ dl.facts dd {
 }
 
 /* A notebook card, as on MemorySmith's Home: the blue strip on top. */
-.notebook-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-  gap: 14px;
-}
-.notebook-card {
+/* A combo: a field that opens a list to choose from, one option or several (#27, #28). */
+.combo {
+  position: relative;
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding: 20px;
-  --strip: var(--accent);
-  --strip-height: 4px;
-  background: linear-gradient(var(--strip) 0 var(--strip-height), var(--surface) 0) padding-box;
+  gap: 6px;
+  min-width: 0;
+}
+.combo > .field-label {
+  font-family: var(--display);
+  font-weight: 500;
+}
+.combo > .field-hint {
+  margin-top: -4px;
+}
+.combo-trigger,
+.combo-box {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 56px;
   border: 1px solid var(--border);
-  border-radius: var(--radius-2xl);
+  border-radius: 8px;
+  background: var(--surface);
   color: var(--text);
 }
-.notebook-card:hover {
-  border-color: var(--text-soft);
-}
-.notebook-card[data-role='main'] {
-  border-color: var(--chosen);
-}
-.notebook-card[data-role='read'] {
-  border-color: var(--text-soft);
-}
-.notebook-card h3 {
-  font-size: var(--text-lg);
-  line-height: 1.2;
-  letter-spacing: -0.015em;
-}
-.notebook-card-text {
-  flex: 1;
+.combo-trigger {
   display: flex;
-  flex-direction: column;
-  gap: 8px;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px;
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
 }
-.notebook-card-text p {
-  margin: 0;
+.combo-trigger:hover:not(:disabled) {
+  border-color: var(--box-edge);
+}
+.combo-trigger.is-open,
+.combo-box.is-open,
+.combo-trigger:focus-visible {
+  border-color: var(--text);
+  outline: none;
+}
+.combo-trigger:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+.combo-icon,
+.combo-chevron {
+  display: flex;
+  flex: none;
   color: var(--text-soft);
-  font-size: var(--text-2xs);
-  line-height: 1.55;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
 }
-.notebook-card footer {
+.combo-text {
+  flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding-top: 12px;
-  border-top: 1px solid var(--track);
+  gap: 2px;
 }
-.notebook-card-meta {
-  font-size: var(--text-3xs);
+.combo-title {
+  font-weight: 600;
+  font-size: var(--text-sm);
+}
+.combo-detail {
+  font-size: var(--text-2xs);
+  color: var(--text-soft);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.combo-meta {
+  flex: none;
+  font-size: var(--text-2xs);
+  color: var(--text-soft);
+  white-space: nowrap;
+}
+.combo-box {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px;
+}
+.combo-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 26px;
+  padding: 0 2px 0 8px;
+  border-radius: 6px;
+  background: var(--track);
+  font: 500 var(--text-2xs) var(--display);
+}
+.combo-chip button {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--text-soft);
+  cursor: pointer;
+}
+.combo-chip button:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+.combo-add {
+  flex: 1;
+  min-width: 140px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  height: 30px;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: var(--text-soft);
+  font: inherit;
+  font-size: var(--text-sm);
+  text-align: left;
+  cursor: pointer;
+}
+.combo-count {
+  font-size: var(--text-2xs);
+  color: var(--text-soft);
+  white-space: nowrap;
+}
+.combo-panel {
+  position: absolute;
+  z-index: 20;
+  left: 0;
+  right: 0;
+  top: calc(100% + 6px);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 6px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: var(--menu-shadow);
+}
+.combo-panel .search-box {
+  width: auto;
+  margin: 2px 2px 0;
+}
+.combo-tags {
+  padding: 2px 4px;
+}
+.combo-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 320px;
+  overflow: auto;
+}
+.combo-caption {
+  margin: 8px 10px 4px;
+  font: 500 11px var(--display);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-soft);
+}
+.combo-option {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 2px 10px;
+  padding: 9px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.combo-option:hover,
+.combo-option.is-active {
+  background: var(--hover);
+}
+.combo-option[aria-selected='true'] .combo-option-title {
+  font-weight: 600;
+}
+.combo-option[aria-disabled='true'] {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+.combo-option-title {
+  font-weight: 500;
+  font-size: var(--text-sm);
+}
+.combo-option-meta {
+  font-size: var(--text-2xs);
+  color: var(--text-soft);
+  white-space: nowrap;
+}
+.combo-option-detail,
+.combo-option-note {
+  grid-column: 2 / 4;
+  font-size: var(--text-2xs);
+  line-height: 1.45;
+  color: var(--text-soft);
+}
+.combo-option-note {
+  color: var(--text);
+}
+.combo-mark {
+  display: flex;
+  color: var(--chosen);
+}
+.combo-check {
+  width: 16px;
+  height: 16px;
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  border: 1.5px solid var(--box-edge);
+  border-radius: 4px;
+  color: var(--on-chosen);
+}
+.combo-option[aria-selected='true'] .combo-check {
+  border-color: var(--chosen);
+  background: var(--chosen);
+}
+.combo-empty {
+  padding: 10px;
+  font-size: var(--text-sm);
+  color: var(--text-soft);
+}
+.combo-foot {
+  margin: 0 -6px -6px;
+  padding: 9px 14px;
+  border-top: 1px solid var(--border);
+  border-radius: 0 0 12px 12px;
+  background: var(--code-bg);
+  font-size: var(--text-2xs);
   color: var(--text-soft);
 }
 
-/* A list beside what it opens (the context, the calls). */
+/* The settings of a conversation laid out in two columns, its summary beside them. */
+.pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+  align-items: start;
+}
+.with-summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 24px;
+  align-items: start;
+}
+.with-summary > div {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-width: 0;
+}
+.summary {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 16px 18px;
+  background: var(--bg);
+}
+.summary h3 {
+  margin: 0 0 6px;
+  font: 500 11px var(--display);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-soft);
+}
+.summary ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.summary li {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  gap: 10px;
+  padding: 8px 0;
+  border-top: 1px solid var(--track);
+  font-size: var(--text-sm);
+}
+.summary li > span:first-child {
+  font-size: var(--text-2xs);
+  color: var(--text-soft);
+}
+.who-does-what {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.who-does-what li {
+  display: grid;
+  grid-template-columns: 120px minmax(0, 1fr) 170px;
+  gap: 12px;
+  align-items: center;
+  padding: 10px 0;
+  border-top: 1px solid var(--track);
+}
+.who-does-what .role,
+.who-does-what .detail {
+  font-size: var(--text-2xs);
+  color: var(--text-soft);
+}
+.who-does-what strong {
+  display: block;
+  font-weight: 600;
+  font-size: var(--text-sm);
+}
+.with-summary > div > .segmented {
+  align-self: flex-start;
+}
+.member-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) 36px;
+  gap: 10px;
+  align-items: start;
+}
+/* The remove button sits on the line of the fields, under their labels. */
+.member-row > .icon-button {
+  margin-top: 26px;
+}
+
 .split {
   display: grid;
   grid-template-columns: 300px minmax(0, 1fr);
@@ -1704,54 +1975,6 @@ dl.facts dd {
 .detail pre {
   max-height: none;
 }
-.model-list {
-  display: flex;
-  flex-direction: column;
-}
-.model-row {
-  display: grid;
-  grid-template-columns: 32px minmax(0, 1fr) auto;
-  gap: 4px 12px;
-  align-items: center;
-  padding: 12px 0;
-  border-bottom: 1px solid var(--track);
-}
-.model-row:last-child {
-  border-bottom: 0;
-}
-.model-row-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  font-weight: 600;
-  font-size: var(--text-sm);
-}
-.model-row-use {
-  margin-top: 3px;
-  font-size: var(--text-2xs);
-  color: var(--text-soft);
-  line-height: 1.5;
-}
-.model-row-price {
-  font-family: var(--display);
-  font-weight: 500;
-  font-size: var(--text-2xs);
-  color: var(--text-soft);
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-}
-/* Who makes a model is a fact, so it wears no colour of its own. */
-.provider {
-  width: 32px;
-  height: 32px;
-  display: grid;
-  place-items: center;
-  border-radius: var(--radius-lg);
-  background: var(--track);
-  color: var(--text);
-  font: 700 var(--text-2xs) var(--display);
-}
 .event {
   display: grid;
   grid-template-columns: 84px 120px minmax(0, 1fr);
@@ -1768,6 +1991,12 @@ dl.facts dd {
 }
 
 @media (max-width: 860px) {
+  .pair,
+  .with-summary,
+  .member-row,
+  .who-does-what li {
+    grid-template-columns: minmax(0, 1fr);
+  }
   .app-header {
     grid-template-columns: auto minmax(0, 1fr) auto;
     padding: 0 16px;

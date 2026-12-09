@@ -35,8 +35,8 @@ export class Keys {
   attachment(id: string) {
     return { pk: this.root, sk: `ATT#${id}` };
   }
-  agent(id: string) {
-    return { pk: this.root, sk: `AGENT#${id}` };
+  team(id: string) {
+    return { pk: this.root, sk: `TEAM#${id}` };
   }
   usage(month: string, model?: string) {
     return { pk: this.root, sk: model ? `USAGE#${month}#MODEL#${model}` : `USAGE#${month}` };

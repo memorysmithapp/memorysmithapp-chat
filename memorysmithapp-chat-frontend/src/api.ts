@@ -131,7 +131,7 @@ export interface Conversation {
   readonly id: string;
   readonly title: string;
   readonly projectId: string | null;
-  readonly agentId: string | null;
+  readonly teamId?: string | null;
   readonly notebook: string | null;
   readonly readNotebooks?: readonly string[];
   readonly inference?: Inference | null;
@@ -150,9 +150,9 @@ export interface Inference {
   readonly stopSequences: readonly string[];
 }
 
-/** What a conversation's settings change: its agent definition, model, notebooks and Bedrock settings. */
+/** What a conversation's settings change: who answers it (one agent or a team), its model, notebooks and Bedrock settings. */
 export interface ConversationSettings {
-  readonly agentId: string | null;
+  readonly teamId: string | null;
   readonly model: string;
   readonly notebook: string | null;
   readonly profile: string | null;
@@ -161,7 +161,7 @@ export interface ConversationSettings {
 }
 
 export const settingsOf = (c: Conversation): ConversationSettings => ({
-  agentId: c.agentId,
+  teamId: c.teamId ?? null,
   model: c.model,
   notebook: c.notebook,
   profile: c.profile,
@@ -235,22 +235,32 @@ export interface Attachment {
   readonly state: 'pending' | 'ready';
 }
 
-export interface SubagentPolicy {
-  readonly agents: string[];
-  readonly maxDepth: number;
-  readonly maxConcurrent: number;
-  readonly budgetUsd: number;
+/** A MemorySmith agent profile: the notebook it lives in and its name. */
+export interface ProfileRef {
+  readonly notebook: string;
+  readonly name: string;
 }
 
-export interface Agent {
+export interface Member {
+  readonly profile: ProfileRef;
+  readonly model: string;
+}
+
+/** A team: a profile that leads and profiles that take tasks, each on its model, and the limits the chat enforces. */
+export interface Team {
   readonly id: string;
   readonly name: string;
-  readonly description: string;
-  readonly profile: { readonly notebook: string; readonly name: string } | null;
-  readonly models: string[];
-  readonly tools: string[] | null;
+  readonly lead: { readonly profile: ProfileRef | null; readonly model: string };
+  readonly members: readonly Member[];
+  readonly tools: readonly string[] | null;
   readonly budgetUsd: number | null;
-  readonly subagents: SubagentPolicy | null;
+  readonly delegation: { readonly maxDepth: number; readonly maxConcurrent: number; readonly budgetUsd: number } | null;
+}
+
+/** An agent profile of a notebook, with what MemorySmith says it is for. */
+export interface ProfileEntry {
+  readonly name: string;
+  readonly description: string;
 }
 
 export interface Totals {
