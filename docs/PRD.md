@@ -101,6 +101,7 @@ Codes are append-only: never renumbered, never reused. A rule that stops holding
 - **RN-AUTH-001** A person signs in to the chat with their account of the MemorySmith of the same environment, by OAuth with PKCE, the chat being a connector of MemorySmith's MCP server; signing out ends the chat's session.
 - **RN-AUTH-002** The API answers only a person signed in with a token MemorySmith of its own environment issued to the chat, unexpired; with no token, an expired one or one of the other environment, it answers 401.
 - **RN-AUTH-003** The person's tokens stay in the chat's API, never in the browser, which holds only an opaque cookie; a session lasts at most 30 days, and the access token is renewed with the refresh token MemorySmith gave.
+- **RN-AUTH-004** The chat shows the person with the face and the name MemorySmith shows: their Gravatar, their initials or their picture, uploaded or taken from their identity provider, read from MemorySmith at every load and kept nowhere; when MemorySmith does not answer, the face is their Gravatar and the name their e-mail.
 
 ### Subscriptions
 
@@ -187,6 +188,7 @@ The tests of `memorysmithapp-chat-backend/apps/api` hold each rule against a fak
 | Rules | Checked by |
 |---|---|
 | RN-AUTH-001 to RN-AUTH-003 | `src/app.test.ts`: the client metadata document, the sign-in and its callback, sign-out, a token of another issuer, an expired token, a refresh; on staging: a person signs in and out |
+| RN-AUTH-004 | `src/app.test.ts` and `src/auth/profile.test.ts`: the profile read with the person's token at every load, none when MemorySmith does not answer, a picture passed on only as PNG, JPEG or WebP; on staging: the face and the name match MemorySmith's for the same account |
 | RN-SUB-001 to RN-SUB-004 | `src/app.test.ts`: the refusals and the entitlement; `memorysmithapp-chat-tools/src/commands.test.ts`: the commands and the reports; `test/api.test.ts`: the API may only read the subscriptions |
 | RN-STO-001 to RN-STO-004 | `src/storage.test.ts`: projects, conversations, an upload past the quota refused before any byte is stored, a file a model cannot read, deletions giving back their room |
 | RN-CHAT-005, RN-NBK-001 to RN-NBK-003 | `src/run.test.ts`: the notebooks as cards, a reader-only main notebook refused, the context of several notebooks in order, a write outside the main notebook refused, the inference settings sent and validated, the calls listed without their text; `src/conversations.test.ts` of the page: the search and the groups by day; on staging: a conversation with a main and an auxiliary notebook |

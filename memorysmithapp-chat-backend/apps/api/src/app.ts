@@ -20,6 +20,7 @@ import { inferenceOf, MAX_READ_NOTEBOOKS } from './domain/notebooks.js';
 import { monthOf, renewalOf } from './domain/usage.js';
 import { authorizeUrlOf, clientMetadataOf, hashOf, newSecret, type TokenEndpoint } from './auth/client.js';
 import { SESSION_SECONDS, SIGN_IN_SECONDS, type Sessions } from './auth/sessions.js';
+import type { Profiles } from './auth/profile.js';
 import type { Identity, TokenVerifier } from './auth/tokens.js';
 import type { Model } from './bedrock/model.js';
 import type { Mcp } from './mcp/client.js';
@@ -46,6 +47,7 @@ export interface Deps {
   readonly objects: Objects;
   readonly model: Model;
   readonly mcp: Mcp;
+  readonly profiles: Profiles;
 }
 
 type Env = {
@@ -267,9 +269,15 @@ export function appOf(settings: Settings, deps: Deps): Hono<Env> {
 
   signedIn.get('/me', async (c) => {
     const identity = c.get('identity');
-    const admission = admissionOf(await deps.subscriptions.ofPerson(identity.personId));
+    const [subscription, profile] = await Promise.all([
+      deps.subscriptions.ofPerson(identity.personId),
+      deps.profiles.of(c.get('accessToken')),
+    ]);
+    const admission = admissionOf(subscription);
     return c.json({
       email: identity.email,
+      // The face and the name MemorySmith shows, read now and kept nowhere (RN-AUTH-004).
+      profile,
       environment: settings.environment,
       memorysmith: settings.memorysmith,
       subscription: admission.ok ? await summaryOf(admission.subscription, deps.dataOf(admission.subscription.id)) : null,

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { REQUEST_HEADER, SESSION_COOKIE, SIGN_IN_COOKIE, VERSION_HEADER } from './app.js';
 import { hashOf } from './auth/client.js';
 import { SETTING_VARIABLES, settingsOf } from './settings.js';
-import { settings, subscriptionOf, world } from './test-support.js';
+import { FakeProfiles, settings, subscriptionOf, world } from './test-support.js';
 
 const cookieValue = (response: Response, name: string) =>
   response.headers.getSetCookie().find((c) => c.startsWith(`${name}=`))?.split(';')[0]?.slice(name.length + 1);
@@ -169,6 +169,29 @@ describe('who the API accepts (RN-AUTH-002)', () => {
       body: JSON.stringify({ name: 'P' }),
     });
     expect(response.status).toBe(403);
+  });
+});
+
+describe('the face and the name, as MemorySmith shows them (RN-AUTH-004)', () => {
+  it('reads them from MemorySmith with the person\'s own token, at every load', async () => {
+    const profiles = new FakeProfiles({ name: 'Ana Souza', avatar: 'upload', picture: 'data:image/png;base64,iVBORw0KGgo=' });
+    const { as, tokenOf } = await world({ profiles });
+    const me = (await (await as('/api/me')).json()) as { profile: unknown };
+    expect(me.profile).toEqual({ name: 'Ana Souza', avatar: 'upload', picture: 'data:image/png;base64,iVBORw0KGgo=' });
+    profiles.profile = { name: 'Ana Souza', avatar: 'initials', picture: null };
+    expect(((await (await as('/api/me')).json()) as { profile: unknown }).profile).toEqual({ name: 'Ana Souza', avatar: 'initials', picture: null });
+    expect(profiles.tokens).toHaveLength(2);
+    expect(profiles.tokens[0]?.split('.')[1]).toBe((await tokenOf()).split('.')[1]);
+  });
+
+  it('answers no profile when MemorySmith does not, and the rest of the person still', async () => {
+    const { as } = await world({ profiles: new FakeProfiles(null) });
+    const response = await as('/api/me');
+    expect(response.status).toBe(200);
+    const me = (await response.json()) as { profile: unknown; email: string; subscription: unknown };
+    expect(me.profile).toBeNull();
+    expect(me.email).toBe('ana@example.com');
+    expect(me.subscription).not.toBeNull();
   });
 });
 

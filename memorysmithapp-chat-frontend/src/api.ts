@@ -103,8 +103,18 @@ export interface SubscriptionSummary {
   readonly subagents: { readonly maxDepth: number; readonly maxConcurrent: number };
 }
 
+/** The face and the name MemorySmith shows for the person (RN-AUTH-004). */
+export interface Profile {
+  readonly name: string;
+  readonly avatar: 'gravatar' | 'initials' | 'upload';
+  /** Their picture, uploaded or their identity provider's, as a data URL. */
+  readonly picture: string | null;
+}
+
 export interface Me {
   readonly email: string;
+  /** Null when MemorySmith did not answer: the face is then their Gravatar. */
+  readonly profile: Profile | null;
   readonly environment: string;
   readonly memorysmith: string;
   readonly subscription: SubscriptionSummary | null;

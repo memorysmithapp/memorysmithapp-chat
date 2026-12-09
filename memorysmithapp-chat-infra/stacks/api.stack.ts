@@ -125,6 +125,7 @@ export class ApiStack extends Stack {
         MEMORYSMITH_ORIGIN: environment.memorysmith,
         CHAT_ORIGIN: `https://${environment.domainName}`,
         MEMORYSMITH_MCP_ORIGIN: environment.memorysmithMcp,
+        MEMORYSMITH_API_ORIGIN: environment.memorysmithApi,
         MEMORYSMITH_TOKEN_ISSUER: `https://cognito-idp.${region}.amazonaws.com/${environment.memorysmithUserPoolId}`,
         MEMORYSMITH_TOKEN_CLIENT_ID: environment.memorysmithTokenClientId,
         SESSIONS_TABLE: data.sessions.tableName,

@@ -46,6 +46,8 @@ describe('what the chat owns in the account', () => {
     const productionVars = variables(production.api).Properties.Environment.Variables;
     expect(stagingVars['MEMORYSMITH_MCP_ORIGIN']).toBe('https://mcp.stg.memorysmith.app');
     expect(productionVars['MEMORYSMITH_MCP_ORIGIN']).toBe('https://mcp.memorysmith.app');
+    expect(stagingVars['MEMORYSMITH_API_ORIGIN']).toBe('https://api.stg.memorysmith.app');
+    expect(productionVars['MEMORYSMITH_API_ORIGIN']).toBe('https://api.memorysmith.app');
     expect(stagingVars['MEMORYSMITH_TOKEN_ISSUER']).not.toBe(productionVars['MEMORYSMITH_TOKEN_ISSUER']);
     expect(stagingVars['MEMORYSMITH_TOKEN_CLIENT_ID']).not.toBe(productionVars['MEMORYSMITH_TOKEN_CLIENT_ID']);
   });

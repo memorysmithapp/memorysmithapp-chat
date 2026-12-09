@@ -16,6 +16,8 @@ export interface Settings {
   readonly chatOrigin: string;
   /** The origin of the MCP server of the same MemorySmith, which is also its authorization server. */
   readonly memorysmithMcp: string;
+  /** The origin of the API of the same MemorySmith, where the person's face and name are read. */
+  readonly memorysmithApi: string;
   /** The issuer of the tokens of the same MemorySmith: its user pool. */
   readonly tokenIssuer: string;
   /** The client every token of MemorySmith's MCP server is issued to. */
@@ -38,6 +40,7 @@ const VARIABLES = {
   memorysmith: 'MEMORYSMITH_ORIGIN',
   chatOrigin: 'CHAT_ORIGIN',
   memorysmithMcp: 'MEMORYSMITH_MCP_ORIGIN',
+  memorysmithApi: 'MEMORYSMITH_API_ORIGIN',
   tokenIssuer: 'MEMORYSMITH_TOKEN_ISSUER',
   tokenClientId: 'MEMORYSMITH_TOKEN_CLIENT_ID',
   sessionsTable: 'SESSIONS_TABLE',
@@ -76,6 +79,7 @@ export function settingsOf(env: Record<string, string | undefined>): Settings {
     memorysmith: read('memorysmith'),
     chatOrigin: read('chatOrigin'),
     memorysmithMcp: read('memorysmithMcp'),
+    memorysmithApi: read('memorysmithApi'),
     tokenIssuer: read('tokenIssuer'),
     tokenClientId: read('tokenClientId'),
     sessionsTable: read('sessionsTable'),

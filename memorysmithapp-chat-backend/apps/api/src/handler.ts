@@ -8,6 +8,7 @@ import { streamHandle } from 'hono/aws-lambda';
 import { appOf } from './app.js';
 import { tokenEndpointOf } from './auth/client.js';
 import { Sessions } from './auth/sessions.js';
+import { profilesOf } from './auth/profile.js';
 import { tokenVerifierOf } from './auth/tokens.js';
 import { bedrockModelOf } from './bedrock/model.js';
 import { mcpOf } from './mcp/client.js';
@@ -30,5 +31,6 @@ export const handler = streamHandle(
     objects: s3ObjectsOf(settings.attachmentsBucket),
     model: bedrockModelOf({ id: settings.guardrailId, version: settings.guardrailVersion }),
     mcp: mcpOf(settings.memorysmithMcp),
+    profiles: profilesOf(settings.memorysmithApi),
   }),
 );

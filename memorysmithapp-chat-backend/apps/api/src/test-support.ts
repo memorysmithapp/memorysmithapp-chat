@@ -3,6 +3,7 @@
 import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT, type JWK } from 'jose';
 import { appOf, REQUEST_HEADER, SESSION_COOKIE, type Deps } from './app.js';
 import type { IssuedTokens, TokenEndpoint } from './auth/client.js';
+import type { Profile, Profiles } from './auth/profile.js';
 import { Sessions } from './auth/sessions.js';
 import { tokenVerifierOf } from './auth/tokens.js';
 import type { Model, ModelCall, ModelEvent } from './bedrock/model.js';
@@ -24,6 +25,7 @@ export const settings: Settings = {
   memorysmith: 'https://stg.memorysmith.app',
   chatOrigin: 'https://chat.stg.memorysmith.app',
   memorysmithMcp: 'https://mcp.stg.memorysmith.app',
+  memorysmithApi: 'https://api.stg.memorysmith.app',
   tokenIssuer: ISSUER,
   tokenClientId: CLIENT_ID,
   sessionsTable: 'sessions',
@@ -117,6 +119,16 @@ export class FakeMcp implements Mcp {
   }
 }
 
+/** MemorySmith's session as the chat reads it: the profile it answers, and the tokens it was asked with. */
+export class FakeProfiles implements Profiles {
+  readonly tokens: string[] = [];
+  constructor(public profile: Profile | null = { name: 'Ana Souza', avatar: 'gravatar', picture: null }) {}
+  async of(accessToken: string) {
+    this.tokens.push(accessToken);
+    return this.profile;
+  }
+}
+
 export class FakeTokens implements TokenEndpoint {
   refreshes = 0;
   constructor(public issue: () => Promise<IssuedTokens | null>) {}
@@ -143,7 +155,7 @@ export const subscriptionOf = (overrides: Partial<Subscription> = {}): Subscript
   ...overrides,
 });
 
-export async function world(options: { model?: Model; mcp?: FakeMcp; subscriptions?: Subscription[] } = {}) {
+export async function world(options: { model?: Model; mcp?: FakeMcp; subscriptions?: Subscription[]; profiles?: FakeProfiles } = {}) {
   const keys = await keysOf();
   const tables = { sessions: new MemoryTable(), subscriptions: new MemoryTable(), data: new MemoryTable() };
   const subscriptions = new Subscriptions(tables.subscriptions);
@@ -152,6 +164,7 @@ export async function world(options: { model?: Model; mcp?: FakeMcp; subscriptio
   const objects = new MemoryObjects();
   const mcp = options.mcp ?? new FakeMcp();
   const model = options.model ?? new ScriptedModel([]);
+  const profiles = options.profiles ?? new FakeProfiles();
   const deps: Deps = {
     sessions: new Sessions(tables.sessions),
     verifier: tokenVerifierOf(ISSUER, CLIENT_ID, keys.jwks),
@@ -161,6 +174,7 @@ export async function world(options: { model?: Model; mcp?: FakeMcp; subscriptio
     objects,
     model,
     mcp,
+    profiles,
   };
   const app = appOf(settings, deps);
   const tokenOf = (sub = 'person-ana', email = 'ana@example.com') => keys.sign({ sub, email });
@@ -176,7 +190,7 @@ export async function world(options: { model?: Model; mcp?: FakeMcp; subscriptio
     }
     return app.request(path, { ...init, headers, body });
   };
-  return { app, deps, keys, tables, tokens, objects, mcp, model, as, tokenOf, cookie: SESSION_COOKIE };
+  return { app, deps, keys, tables, tokens, objects, mcp, model, profiles, as, tokenOf, cookie: SESSION_COOKIE };
 }
 
 /** The events of a stream of server-sent events, in order. */

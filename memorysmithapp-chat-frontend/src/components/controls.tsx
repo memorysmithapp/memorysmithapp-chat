@@ -1,5 +1,7 @@
-import type { ButtonHTMLAttributes, ReactNode } from 'react';
+import { useEffect, useState, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import type { Profile } from '../api';
+import { avatarUrl } from '../gravatar';
 import type { RuntimeConfig } from '../runtime-config';
 
 /**
@@ -80,23 +82,55 @@ export function BrandSymbol() {
   );
 }
 
-/** Two letters over the blue of the brand, drawn here, with no request leaving. */
-export function Avatar({ email, size }: { email: string; size: number }) {
-  return (
-    <span className="avatar-initials" style={{ width: size, height: size, fontSize: Math.round(size * 0.4) }} aria-hidden="true">
-      {initialsOf(email)}
-    </span>
-  );
+/**
+ * Two letters from a name, as MemorySmith draws them: the first letter of the
+ * first word and of the last, so "Ana Souza" reads AS and one word its first
+ * letter alone; the e-mail's local part when there is no name.
+ */
+export function initialsOf(name: string, email: string): string {
+  const source = name.trim().length > 0 ? name.trim() : (email.split('@')[0] ?? '');
+  const words = source.split(/[\s._-]+/u).filter((word) => word.length > 0);
+  if (words.length === 0) return '?';
+  const first = [...(words[0] ?? '')][0] ?? '';
+  const last = words.length > 1 ? ([...(words[words.length - 1] ?? '')][0] ?? '') : '';
+  return (first + last).toLocaleUpperCase();
 }
 
-export const initialsOf = (email: string) =>
-  email
-    .split('@')[0]!
-    .split(/[\s._-]+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]!.toUpperCase())
-    .join('') || '?';
+/**
+ * The person's face as MemorySmith keeps it (RN-AUTH-004): their picture,
+ * uploaded or taken from their identity provider; two letters over the blue,
+ * with no request leaving; or their Gravatar, which is also the face of
+ * anybody MemorySmith did not answer for.
+ */
+export function Avatar({ email, size, profile }: { email: string; size: number; profile: Profile | null }) {
+  const source = profile?.avatar ?? 'gravatar';
+  const picture = profile?.picture ?? null;
+  const [url, setUrl] = useState<string | null>(null);
+  const fromGravatar = source === 'gravatar';
+
+  useEffect(() => {
+    if (!fromGravatar) {
+      setUrl(null);
+      return;
+    }
+    let alive = true;
+    void avatarUrl(email, size * 2).then((u) => alive && setUrl(u));
+    return () => {
+      alive = false;
+    };
+  }, [email, size, fromGravatar]);
+
+  if (source === 'initials' || (source === 'upload' && !picture)) {
+    return (
+      <span className="avatar avatar-initials" style={{ width: size, height: size, fontSize: Math.round(size * 0.4) }} aria-hidden="true">
+        {initialsOf(profile?.name ?? '', email)}
+      </span>
+    );
+  }
+  if (source === 'upload' && picture) return <img className="avatar" src={picture} alt="" width={size} height={size} />;
+  if (!url) return <span className="avatar avatar-fallback" style={{ width: size, height: size }} aria-hidden="true" />;
+  return <img className="avatar" src={url} alt="" width={size} height={size} referrerPolicy="no-referrer" />;
+}
 
 /** How much of a ceiling is used: the numbers over a 6 px track, orange from 80 % and red when full. */
 export function UsageBar({ label, used, of, share }: { label: string; used: string; of: string; share: number }) {

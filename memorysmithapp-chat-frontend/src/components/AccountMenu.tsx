@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { dollars, size } from '../api';
+import { gravatarDisplayName } from '../gravatar';
 import { applyTheme, storedTheme, storeLanguage, type ThemeChoice } from '../preferences';
 import { Avatar, Segmented, UsageBar } from './controls';
 import { ChevronRightIcon, MonitorIcon, MoonIcon, SignOutIcon, SunIcon } from './icons';
@@ -23,6 +24,26 @@ export function AccountMenu({ data, onSignOut }: { data: WorkspaceData; onSignOu
   const [theme, setTheme] = useState<ThemeChoice>(storedTheme());
   const box = useRef<HTMLDivElement>(null);
   const subscription = data.me.subscription!;
+  const { email, profile } = data.me;
+
+  /**
+   * MemorySmith answers the e-mail as the name of an account with none, and
+   * then, as its menu does, Gravatar is asked for one: a name the person gave
+   * always wins over one a third party knows about them.
+   */
+  const nameIsMissing = !profile?.name || profile.name === email;
+  const [borrowedName, setBorrowedName] = useState<string | null>(null);
+  useEffect(() => {
+    if (!nameIsMissing) return;
+    let alive = true;
+    void gravatarDisplayName(email).then((name) => alive && setBorrowedName(name));
+    return () => {
+      alive = false;
+    };
+  }, [nameIsMissing, email]);
+  const shownName = nameIsMissing ? (borrowedName ?? '') : profile!.name;
+  // With no name, the initials come from the e-mail's local part, not from the whole address.
+  const face = profile ? { ...profile, name: shownName } : null;
 
   useEffect(() => {
     if (!open) return;
@@ -53,15 +74,16 @@ export function AccountMenu({ data, onSignOut }: { data: WorkspaceData; onSignOu
   return (
     <div className="user-menu" ref={box}>
       <button className="user-menu-trigger" aria-haspopup="menu" aria-expanded={open} aria-label={t('account.open')} onClick={() => setOpen(!open)}>
-        <Avatar email={data.me.email} size={32} />
+        <Avatar email={email} size={32} profile={face} />
       </button>
       {open && (
         <div className="menu user-menu-panel" role="menu" aria-label={t('account.open')}>
           <div className="user-menu-top" role="none">
             <div className="user-menu-identity">
-              <Avatar email={data.me.email} size={44} />
+              <Avatar email={email} size={44} profile={face} />
               <div className="user-menu-who">
-                <span className="user-menu-email">{data.me.email}</span>
+                {shownName ? <strong>{shownName}</strong> : null}
+                <span className={shownName ? 'user-menu-email' : 'user-menu-email is-alone'}>{email}</span>
               </div>
             </div>
             <div className="user-menu-chips">

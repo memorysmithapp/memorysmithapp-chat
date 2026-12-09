@@ -28,6 +28,8 @@ export interface ChatEnvironment {
   readonly memorysmith: string;
   /** Its MCP server, which is also the authorization server the chat signs people in with (ADR-007). */
   readonly memorysmithMcp: string;
+  /** The API of the same MemorySmith, where the chat reads the person's face and name; always `https://api.<host>`. */
+  readonly memorysmithApi: string;
   /** The user pool of that MemorySmith, whose tokens the chat accepts and no other's. */
   readonly memorysmithUserPoolId: string;
   /** The client of the pool every token of MemorySmith's MCP server is issued to. */
@@ -122,6 +124,7 @@ export function environmentOf(node: ContextReader, name: EnvironmentName): ChatE
     hostedZoneId: field('hostedZoneId'),
     memorysmith: `https://${host}`,
     memorysmithMcp,
+    memorysmithApi: `https://api.${host}`,
     memorysmithUserPoolId,
     memorysmithTokenClientId: field('memorysmithTokenClientId'),
   };
