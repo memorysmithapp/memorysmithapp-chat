@@ -40,14 +40,11 @@
     "send": "Send",
     "newInProject": "New conversation in this project",
     "none": "No conversation yet.",
-    "draft": "Not kept until its first message.",
+    "draft": "Kept at its first message or attachment.",
     "messages_one": "{{count}} message",
     "messages_other": "{{count}} messages",
-    "emptyTitle": "What shall we work on?",
-    "emptyHint": "Write a message to start. Choose the notebooks it works in with the gear.",
-    "emptyWithNotebooks": "The assistant works in the notebooks chosen in the gear.",
-    "chooseNotebooks": "Choose notebooks",
-    "balance": "Month's balance: {{amount}}"
+    "balance": "Month's balance: {{amount}}",
+    "messages_zero": "no messages"
   },
   "project": {
     "plural": "Projects",

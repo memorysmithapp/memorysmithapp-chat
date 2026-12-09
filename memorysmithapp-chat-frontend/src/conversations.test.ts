@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { groupOf, groupsOf, matches } from './conversations';
+import { groupOf, groupsOf, matches, titleOf } from './conversations';
 import { themeOf } from './preferences';
 
 describe('the conversations of the sidebar', () => {
@@ -40,5 +40,13 @@ describe('the theme', () => {
     ['system', false, 'light'],
   ] as const)('%s with a dark system %s is %s', (choice, dark, theme) => {
     expect(themeOf(choice, dark)).toBe(theme);
+  });
+});
+
+describe('the title of a conversation', () => {
+  it('shows an untitled one in the person\'s language, and any other as it is', () => {
+    expect(titleOf({ title: 'New conversation', messageCount: 0 }, 'Nova conversa')).toBe('Nova conversa');
+    expect(titleOf({ title: 'New conversation', messageCount: 2 }, 'Nova conversa')).toBe('New conversation');
+    expect(titleOf({ title: 'Plano', messageCount: 0 }, 'Nova conversa')).toBe('Plano');
   });
 });

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api, dollars, type Conversation, type ConversationSettings, type Me, type Project } from '../api';
-import { groupsOf } from '../conversations';
+import { groupsOf, titleOf } from '../conversations';
 import type { RuntimeConfig } from '../runtime-config';
 import { AccountMenu } from './AccountMenu';
 import { BrandMark, Button } from './controls';
@@ -10,7 +10,8 @@ import { Gear, type GearTab } from './Gear';
 import { CloseIcon, DashboardIcon, GearIcon, MessageIcon, PlusIcon, SearchIcon } from './icons';
 import { Usage } from './Usage';
 
-export type View = { kind: 'new' } | { kind: 'conversation'; id: string; send?: string } | { kind: 'usage' };
+/** A conversation opens with a message to send, or with one still being written in its composer. */
+export type View = { kind: 'new' } | { kind: 'conversation'; id: string; send?: string; draft?: string } | { kind: 'usage' };
 
 export interface WorkspaceData {
   readonly me: Me;
@@ -147,10 +148,10 @@ export function Workspace({ me, config, onSignOut, onChanged }: { me: Me; config
                                 className={`nav-row${active ? ' active' : ''}`}
                                 aria-current={active ? 'page' : undefined}
                                 onClick={() => setView({ kind: 'conversation', id: conversation.id })}
-                                title={conversation.title}
+                                title={titleOf(conversation, t('conversation.new'))}
                               >
                                 <MessageIcon width={15} height={15} />
-                                <span className="nav-row-label">{conversation.title}</span>
+                                <span className="nav-row-label">{titleOf(conversation, t('conversation.new'))}</span>
                                 <span className="nav-row-meta">{dollars(conversation.costUsd)}</span>
                               </button>
                             </li>
@@ -163,7 +164,7 @@ export function Workspace({ me, config, onSignOut, onChanged }: { me: Me; config
               </div>
             </aside>
             {view.kind === 'new' && <ConversationView key="new" id={null} data={data} />}
-            {view.kind === 'conversation' && <ConversationView key={view.id} id={view.id} data={data} send={view.send} />}
+            {view.kind === 'conversation' && <ConversationView key={view.id} id={view.id} data={data} send={view.send} draft={view.draft} />}
           </div>
         )}
         {view.kind === 'usage' && <Usage data={data} />}

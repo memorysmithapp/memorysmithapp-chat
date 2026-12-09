@@ -1338,27 +1338,6 @@ fieldset.choices legend {
   flex-direction: column;
   gap: 16px;
 }
-.empty {
-  margin: auto;
-  max-width: 28rem;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-  text-align: center;
-}
-.empty .login-symbol {
-  margin-bottom: 6px;
-}
-.empty h2 {
-  font-size: var(--text-xl);
-}
-.empty p {
-  margin: 0 0 6px;
-  color: var(--text-soft);
-  font-size: var(--text-xs);
-  line-height: 1.55;
-}
 .message {
   white-space: pre-wrap;
   overflow-wrap: anywhere;

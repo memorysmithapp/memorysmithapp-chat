@@ -29,3 +29,10 @@ export function groupsOf<T extends { title: string; updatedAt: string }>(items: 
   const sorted = items.filter((item) => matches(item.title, query)).sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : -1));
   return GROUPS.map((group) => ({ group, items: sorted.filter((item) => groupOf(new Date(item.updatedAt), now) === group) })).filter((g) => g.items.length > 0);
 }
+
+/** The title the API gives a conversation before its first message, which the page shows in the person's language. */
+export const UNTITLED = 'New conversation';
+
+/** A conversation's title as the page shows it: an untitled one in the person's language. */
+export const titleOf = (conversation: { title: string; messageCount: number }, untitled: string): string =>
+  conversation.messageCount === 0 && conversation.title === UNTITLED ? untitled : conversation.title;

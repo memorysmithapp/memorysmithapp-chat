@@ -4,16 +4,33 @@ import { api, size, upload, type Attachment } from '../api';
 import { Button } from './controls';
 import { CloseIcon, PaperclipIcon } from './icons';
 
-/** The attachments of a project or a conversation: sent straight to storage, read by the model. */
-export function Attachments({ owner, onChanged, compact = false }: { owner: { projectId?: string; conversationId?: string }; onChanged: () => Promise<void>; compact?: boolean }) {
+type Owner = { projectId?: string; conversationId?: string };
+
+/**
+ * The attachments of a project or a conversation: sent straight to storage,
+ * read by the model. A new conversation has no owner yet: `ownerToBe` keeps it
+ * when the first file is attached.
+ */
+export function Attachments({
+  owner,
+  ownerToBe,
+  onChanged,
+  compact = false,
+}: {
+  owner: Owner | null;
+  ownerToBe?: () => Promise<Owner>;
+  onChanged: () => Promise<void>;
+  compact?: boolean;
+}) {
   const { t } = useTranslation();
   const [attachments, setAttachments] = useState<Attachment[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const input = useRef<HTMLInputElement>(null);
-  const query = owner.projectId ? `projectId=${owner.projectId}` : `conversationId=${owner.conversationId}`;
+  const query = !owner ? null : owner.projectId ? `projectId=${owner.projectId}` : `conversationId=${owner.conversationId}`;
 
   const load = useCallback(async () => {
+    if (!query) return;
     setAttachments((await api<{ attachments: Attachment[] }>(`/api/attachments?${query}`)).attachments);
   }, [query]);
 
@@ -26,7 +43,9 @@ export function Attachments({ owner, onChanged, compact = false }: { owner: { pr
     setBusy(true);
     setError('');
     try {
-      for (const file of Array.from(files)) await upload(file, owner);
+      const target = owner ?? (await ownerToBe?.());
+      if (!target) return;
+      for (const file of Array.from(files)) await upload(file, target);
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : String(failure));
     } finally {

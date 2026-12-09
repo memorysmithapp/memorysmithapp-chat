@@ -40,14 +40,11 @@
     "send": "Enviar",
     "newInProject": "Nova conversa neste projeto",
     "none": "Nenhuma conversa ainda.",
-    "draft": "Só é guardada na primeira mensagem.",
+    "draft": "É guardada na primeira mensagem ou no primeiro anexo.",
     "messages_one": "{{count}} mensagem",
     "messages_other": "{{count}} mensagens",
-    "emptyTitle": "Em que vamos trabalhar?",
-    "emptyHint": "Escreva uma mensagem para começar. Escolha os cadernos em que ela trabalha na engrenagem.",
-    "emptyWithNotebooks": "O assistente trabalha nos cadernos escolhidos na engrenagem.",
-    "chooseNotebooks": "Escolher cadernos",
-    "balance": "Saldo do mês: {{amount}}"
+    "balance": "Saldo do mês: {{amount}}",
+    "messages_zero": "nenhuma mensagem"
   },
   "project": {
     "plural": "Projetos",

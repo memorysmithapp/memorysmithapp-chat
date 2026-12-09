@@ -2,8 +2,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api, dollars, settingsOf, stream, type Conversation, type ConversationSettings, type StoredMessage } from '../api';
 import { apply, itemsOf, type Item } from '../transcript';
+import { titleOf } from '../conversations';
 import { Attachments } from './Attachments';
-import { BrandSymbol, Button } from './controls';
+import { Button } from './controls';
 import { defaultsOf, Gear, type GearTab, type LoggedEvent } from './Gear';
 import { GearIcon, PencilIcon, SendIcon, StopIcon, TrashIcon } from './icons';
 import { errorTextOf, ItemView } from './ItemView';
@@ -14,14 +15,16 @@ import type { WorkspaceData } from './Workspace';
  * gear. With no id it is a new conversation, kept only once its first message
  * is sent, with the settings chosen before it.
  */
-export function ConversationView({ id, data, send: initial }: { id: string | null; data: WorkspaceData; send?: string | undefined }) {
+export function ConversationView({ id, data, send: initial, draft: written }: { id: string | null; data: WorkspaceData; send?: string | undefined; draft?: string | undefined }) {
   const { t } = useTranslation();
   const [conversation, setConversation] = useState<Conversation | null>(null);
   // A new conversation's settings: the defaults, which may still be loading, and what its gear changed over them.
   const [draftPatch, setDraftPatch] = useState<Partial<ConversationSettings>>({});
   const draft: ConversationSettings = { ...defaultsOf(data), ...draftPatch };
   const [items, setItems] = useState<Item[]>([]);
-  const [text, setText] = useState('');
+  const [text, setText] = useState(written ?? '');
+  // A new conversation kept by its first attachment, opened once the file is sent.
+  const created = useRef<string | null>(null);
   const [running, setRunning] = useState<{ runId: string | null; controller: AbortController } | null>(null);
   const [error, setError] = useState('');
   const [gear, setGear] = useState<GearTab | null>(null);
@@ -161,7 +164,7 @@ export function ConversationView({ id, data, send: initial }: { id: string | nul
     <div className="conversation">
       <header className="conversation-bar">
         <div className="conversation-heading">
-          <h1>{conversation ? conversation.title : t('conversation.new')}</h1>
+          <h1>{conversation ? titleOf(conversation, t('conversation.new')) : t('conversation.new')}</h1>
           <span className="conversation-meta">
             {conversation ? `${t('conversation.messages', { count: conversation.messageCount })} · ${dollars(conversation.costUsd)}` : t('conversation.draft')}
           </span>
@@ -183,14 +186,6 @@ export function ConversationView({ id, data, send: initial }: { id: string | nul
         </button>
       </header>
       <div className="transcript">
-        {items.length === 0 && !running && (
-          <div className="empty">
-            <BrandSymbol />
-            <h2>{t('conversation.emptyTitle')}</h2>
-            <p>{settings.notebook || settings.readNotebooks.length > 0 ? t('conversation.emptyWithNotebooks') : t('conversation.emptyHint')}</p>
-            <Button onClick={() => setGear('notebooks')}>{t('conversation.chooseNotebooks')}</Button>
-          </div>
-        )}
         {items.map((item, index) => (
           <ItemView key={index} item={item} />
         ))}
@@ -218,7 +213,19 @@ export function ConversationView({ id, data, send: initial }: { id: string | nul
             }}
           />
           <div className="composer-foot">
-            {conversation && <Attachments owner={{ conversationId: conversation.id }} onChanged={data.refresh} compact />}
+            <Attachments
+              owner={conversation ? { conversationId: conversation.id } : null}
+              ownerToBe={async () => {
+                const { conversation: kept } = await api<{ conversation: Conversation }>('/api/conversations', 'POST', draft);
+                created.current = kept.id;
+                return { conversationId: kept.id };
+              }}
+              onChanged={async () => {
+                await data.refresh();
+                if (!conversation && created.current) data.open({ kind: 'conversation', id: created.current, draft: text });
+              }}
+              compact
+            />
             <span className="composer-balance">{t('conversation.balance', { amount: dollars(balance) })}</span>
             <span className="spacer" />
             {running ? (
