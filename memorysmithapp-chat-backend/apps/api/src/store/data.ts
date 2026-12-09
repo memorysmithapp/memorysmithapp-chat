@@ -283,7 +283,7 @@ export class SubscriptionData {
   }
 
   async calls(month: string): Promise<CallRecord[]> {
-    return (await this.table.query(this.keys.calls(month), '')).map((item) => strip<CallRecord>(item)!);
+    return (await this.table.query(this.keys.calls(month))).map((item) => strip<CallRecord>(item)!);
   }
 
   /** The calls of a conversation, from the month it started until the month of `until`. */

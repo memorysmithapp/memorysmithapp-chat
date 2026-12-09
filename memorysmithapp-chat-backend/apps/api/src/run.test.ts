@@ -165,6 +165,32 @@ describe('the MemorySmith tools (RN-MCP-001 to RN-MCP-004)', () => {
     expect(model.calls[1]!.messages.at(-1)!.content![0]).toMatchObject({ toolResult: { toolUseId: 'tu-create_note', status: 'success' } });
   });
 
+  it('gives Bedrock a tool use with only its id, name and input, in the run and from a kept history', async () => {
+    const model = new ScriptedModel([toolUse('create_note', { title: 'A' }), answer('Done'), answer('Again')]);
+    const w = await world({ model, mcp: new FakeMcp() });
+    const id = await conversationIn(w);
+    await send(w, id, 'Write a note');
+    const uses = () => model.calls.at(-1)!.messages.flatMap((m) => (m.content ?? []).flatMap((b) => ('toolUse' in b && b.toolUse ? [b.toolUse] : [])));
+    expect(uses().map((u) => Object.keys(u).sort())).toEqual([['input', 'name', 'toolUseId']]);
+    // A history kept before the fix holds the stream's field; the next run reads it without it.
+    const items = [...w.tables.data.items.values()] as { pk: string; sk: string; content?: Record<string, unknown>[] }[];
+    const kept = items.find((item) => item.pk.endsWith(`#CONV#${id}`) && item.content?.some((b) => 'toolUse' in b))!;
+    await w.tables.data.put({ ...kept, content: kept.content!.map((b) => ('toolUse' in b ? { toolUse: { ...(b['toolUse'] as object), type: 'toolUse' } } : b)) });
+    await send(w, id, 'Once more');
+    expect(uses().map((u) => Object.keys(u).sort())).toEqual([['input', 'name', 'toolUseId']]);
+  });
+
+  it('lists the calls of a conversation and of a month', async () => {
+    const model = new ScriptedModel([toolUse('create_note', { title: 'A' }), answer('Done')]);
+    const w = await world({ model, mcp: new FakeMcp() });
+    const id = await conversationIn(w);
+    await send(w, id, 'Write a note');
+    const response = await w.as(`/api/conversations/${id}/calls`);
+    expect(response.status).toBe(200);
+    expect(((await response.json()) as { calls: unknown[] }).calls).toHaveLength(2);
+    expect((await w.as('/api/usage')).status).toBe(200);
+  });
+
   it('gives a tool error to the model as a result, and the conversation goes on', async () => {
     const mcp = new FakeMcp(undefined, { create_note: () => ({ text: 'Folder not found', isError: true }) });
     const model = new ScriptedModel([toolUse('create_note', {}), answer('I could not write it.')]);

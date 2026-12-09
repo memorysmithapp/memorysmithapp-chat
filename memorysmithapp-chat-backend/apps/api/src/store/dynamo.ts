@@ -37,14 +37,15 @@ export class DynamoTable implements Table {
     await this.documents.send(new DeleteCommand({ TableName: this.name, Key: { pk, sk } }));
   }
 
-  async query(pk: string, prefix: string) {
+  async query(pk: string, prefix?: string) {
     const items: Item[] = [];
     const pages = paginateQuery(
       { client: this.documents },
       {
         TableName: this.name,
-        KeyConditionExpression: 'pk = :pk AND begins_with(sk, :prefix)',
-        ExpressionAttributeValues: { ':pk': pk, ':prefix': prefix },
+        ...(prefix === undefined
+          ? { KeyConditionExpression: 'pk = :pk', ExpressionAttributeValues: { ':pk': pk } }
+          : { KeyConditionExpression: 'pk = :pk AND begins_with(sk, :prefix)', ExpressionAttributeValues: { ':pk': pk, ':prefix': prefix } }),
         ConsistentRead: true,
       },
     );

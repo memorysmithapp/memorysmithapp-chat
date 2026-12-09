@@ -37,6 +37,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- A run no longer fails at the model call after a tool: a tool use reaches Bedrock with only its id, name and input, and a history kept with the stream's extra field is read without it, so the conversations it broke answer again; a model failure is logged with Bedrock's message; the calls of a month and of a conversation are listed again, for the gear's *Calls* and the page *Usage* (#29).
 - The failure of a run no longer vanishes from the conversation when the run ends: it is kept after the person's message and left out of what a model receives, and a message refused before its run goes back to the composer with the failure beside it; RN-CHAT-004 (#18).
 
 [unreleased]: https://github.com/memorysmithapp/memorysmithapp-chat/commits/main

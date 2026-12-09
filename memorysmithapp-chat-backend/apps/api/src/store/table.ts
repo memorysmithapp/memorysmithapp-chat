@@ -15,8 +15,8 @@ export interface Table {
   get(pk: string, sk: string): Promise<Item | undefined>;
   put(item: Item): Promise<void>;
   delete(pk: string, sk: string): Promise<void>;
-  /** The items of a partition whose sort key starts with `prefix`, in order of their sort key. */
-  query(pk: string, prefix: string): Promise<Item[]>;
+  /** The items of a partition, or those whose sort key starts with `prefix`, in order of their sort key. */
+  query(pk: string, prefix?: string): Promise<Item[]>;
   /**
    * Adds to numeric attributes at once, creating the item if needed. With a
    * ceiling, the addition happens only if the attribute stays at or under it,
@@ -43,9 +43,11 @@ export class MemoryTable implements Table {
   async delete(pk: string, sk: string) {
     this.items.delete(this.key(pk, sk));
   }
-  async query(pk: string, prefix: string) {
+  async query(pk: string, prefix?: string) {
+    // DynamoDB refuses an empty string as a key attribute's value, so begins_with(sk, '') too.
+    if (prefix === '') throw new Error('The AttributeValue for a key attribute cannot contain an empty string value. Key: sk');
     return [...this.items.values()]
-      .filter((item) => item.pk === pk && item.sk.startsWith(prefix))
+      .filter((item) => item.pk === pk && item.sk.startsWith(prefix ?? ''))
       .sort((a, b) => (a.sk < b.sk ? -1 : a.sk > b.sk ? 1 : 0))
       .map((item) => structuredClone(item));
   }

@@ -108,7 +108,14 @@ export function historyOf(stored: readonly StoredMessage[]): Message[] {
 }
 
 export function messageOf(stored: StoredMessage): Message {
-  return { role: stored.role, content: stored.content.map((block) => block as ContentBlock) };
+  return { role: stored.role, content: stored.content.map(blockOf) };
+}
+
+/** A kept block as Converse accepts it: a tool use kept with a field of the stream's event is read without it. */
+function blockOf(block: StoredBlock): ContentBlock {
+  const use = (block as { toolUse?: { toolUseId: string; name: string; input: unknown } }).toolUse;
+  if (!use) return block as ContentBlock;
+  return { toolUse: { toolUseId: use.toolUseId, name: use.name, input: use.input as never } };
 }
 
 /** A document's name, as Converse accepts it: letters, digits, single spaces, hyphens, parentheses and brackets. */
@@ -285,7 +292,8 @@ export async function run(input: RunInput, deps: RunDeps): Promise<RunOutcome> {
             text += event.text;
             deps.emit({ type: 'text', text: event.text, ...ev });
           } else if (event.type === 'toolUse') {
-            toolUses.push(event);
+            // Only what Converse defines of a tool use: Bedrock refuses a block with any other field.
+            toolUses.push({ toolUseId: event.toolUseId, name: event.name, input: event.input });
           } else if (event.type === 'stop') {
             stopReason = event.reason;
           } else if (event.type === 'usage') {
@@ -320,6 +328,7 @@ export async function run(input: RunInput, deps: RunDeps): Promise<RunOutcome> {
       } catch (error) {
         if (deps.signal.aborted) return { text: lastText, reason: 'stopped' };
         const failure = modelErrorOf(error);
+        console.error(`The call of ${level.model.id} failed (${failure.code}): ${failure.message}`);
         emitError(failure.code, MODEL_ERROR_MESSAGES[failure.code], level.depth, level.delegation);
         return { text: lastText, reason: 'error' };
       }
