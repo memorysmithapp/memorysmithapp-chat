@@ -244,7 +244,6 @@ function TeamLimits({ team, data, onTeam }: { team: Team; data: WorkspaceData; o
     delegationBudget: String(x.delegation.budgetUsd),
     maxDepth: String(x.delegation.maxDepth),
     maxConcurrent: String(x.delegation.maxConcurrent),
-    tools: x.tools?.join(', ') ?? '',
   });
   const [draft, setDraft] = useState(fields(team));
   useEffect(() => setDraft(fields(team)), [team]);
@@ -252,7 +251,6 @@ function TeamLimits({ team, data, onTeam }: { team: Team; data: WorkspaceData; o
     onTeam({
       ...team,
       budgetUsd: draft.budget.trim() ? Number(draft.budget) : null,
-      tools: draft.tools.trim() ? draft.tools.split(',').map((x) => x.trim()).filter(Boolean) : null,
       delegation: { maxDepth: Number(draft.maxDepth), maxConcurrent: Number(draft.maxConcurrent), budgetUsd: Number(draft.delegationBudget) },
     });
   const field = (key: keyof typeof draft, label: string, props: Record<string, unknown>, hint?: string) => (
@@ -270,7 +268,6 @@ function TeamLimits({ team, data, onTeam }: { team: Team; data: WorkspaceData; o
         {field('delegationBudget', `${t('team.delegationBudget')} (US$)`, { type: 'number', min: 0.01, step: 0.01 }, t('team.delegationBudgetHint'))}
         {field('maxDepth', t('team.maxDepth', { max: caps.maxDepth }), { type: 'number', min: 1, max: caps.maxDepth })}
         {field('maxConcurrent', t('team.maxConcurrent', { max: caps.maxConcurrent }), { type: 'number', min: 1, max: caps.maxConcurrent })}
-        {field('tools', t('team.tools'), { placeholder: t('team.toolsHint') })}
       </div>
     </div>
   );

@@ -164,7 +164,7 @@ Codes are append-only: never renumbered, never reused. A rule that stops holding
 
 ### Teams
 
-- **RN-AGT-001** A conversation, or the defaults, has one agent or a team: a lead, the conversation's model, with no profile; executors, one to eight models, each once; the MemorySmith tools the conversation may call (or all); a budget per conversation (or none); and the depth, concurrency and budget of its delegations. A team has no name and is kept with the conversation.
+- **RN-AGT-001** A conversation, or the defaults, has one agent or a team: a lead, the conversation's model, with no profile; executors, one to eight models, each once; the MemorySmith tools the conversation may call (all, unless the API is told otherwise; the page does not set them); a budget per conversation (or none); and the depth, concurrency and budget of its delegations. A team has no name and is kept with the conversation.
 - **RN-AGT-002** A team narrows the subscription and never widens it: the lead and every executor are in the entitlement, and its depth and concurrency are within the subscription's caps; a subscription with depth 0 allows no team.
 - **RN-AGT-003** Choosing a team changes none of a conversation's notebooks and clears its profile, since the lead has none; a conversation with a team is offered only its tools, has any other tool call refused as a tool error, and stops at its budget, saying so.
 - **RN-AGT-004** The conversation's settings show its agent and model, or its lead, its executors and its limits, and the lead is given its executors, the profiles of the conversation's notebooks and the limits.

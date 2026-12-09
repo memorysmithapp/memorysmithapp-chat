@@ -286,8 +286,6 @@
     "delegationBudget": "Delegation budget",
     "maxDepth": "Levels of delegation (at most {{max}})",
     "maxConcurrent": "At once (at most {{max}})",
-    "tools": "MemorySmith tools",
-    "toolsHint": "Names separated by commas; empty for all",
     "delegationBudgetHint": "What the delegations of one answer spend together."
   },
   "combo": {

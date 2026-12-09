@@ -286,8 +286,6 @@
     "delegationBudget": "Orçamento das delegações",
     "maxDepth": "Níveis de delegação (no máximo {{max}})",
     "maxConcurrent": "Ao mesmo tempo (no máximo {{max}})",
-    "tools": "Ferramentas do MemorySmith",
-    "toolsHint": "Nomes separados por vírgula; vazio para todas",
     "delegationBudgetHint": "O que as delegações de uma resposta gastam juntas."
   },
   "combo": {
