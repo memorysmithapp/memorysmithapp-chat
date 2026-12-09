@@ -1579,6 +1579,8 @@ pre {
 .modal-body {
   min-height: 0;
   overflow-y: auto;
+  /* The room of the scrollbar is kept, so an open combo whose list overflows does not narrow the fields. */
+  scrollbar-gutter: stable;
   padding: 18px 20px 24px;
   display: flex;
   flex-direction: column;
