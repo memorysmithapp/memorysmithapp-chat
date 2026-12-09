@@ -27,7 +27,7 @@ The chat delivers, in each environment and against the MemorySmith of the same n
 - **Sign-in with the MemorySmith account**, the chat being a connector of MemorySmith's MCP server ([RN-AUTH](#sign-in)).
 - **Chat subscriptions**, granted and changed by the owner from the command line, which set the models, the storage quota, the usage quota and the subagent caps of each person ([RN-SUB](#subscriptions)).
 - **Projects, conversations and attachments**, kept by the chat within the storage quota ([RN-STO](#storage)).
-- **Conversations with Bedrock models**, streamed as they are written ([RN-CHAT](#conversations)), with the MemorySmith tools of the MCP server ([RN-MCP](#memorysmith-tools)), opened inside a notebook and an agent profile ([RN-CTX](#context-from-memorysmith)), under a guardrail ([RN-GRD](#guardrail)) and metered against the usage quota ([RN-USE](#usage)).
+- **Conversations with Bedrock models**, streamed as they are written ([RN-CHAT](#conversations)), with the MemorySmith tools of the MCP server ([RN-MCP](#memorysmith-tools)), opened inside notebooks whose agent profiles the model chooses from for each task ([RN-CTX](#context-from-memorysmith)), under a guardrail ([RN-GRD](#guardrail)) and metered against the usage quota ([RN-USE](#usage)).
 - **Teams**: a lead model that answers the conversation and executor models it delegates to, as the profiles of the conversation's notebooks, with limits the chat enforces ([RN-AGT](#teams)), and the **delegations** to them ([RN-DEL](#delegation)).
 - **Settings**, the defaults every new conversation starts with, kept in the account ([RN-CHAT-006](#conversations)).
 
@@ -55,11 +55,11 @@ The chat is deliberately **not** (*declared*):
 | **Main notebook** | The one notebook a conversation reads and writes |
 | **Auxiliary notebook** | A notebook a conversation only reads, beside its main notebook |
 | **Conversation settings** | What the gear of a conversation sets and shows: its notebooks, its agent or its team, its Bedrock settings, the context a run starts with, its model calls and the events of its runs |
-| **Defaults** | The agent's model or the team, and the Bedrock settings, every new conversation starts with; they name no notebook and so no profile, which each conversation chooses in its gear. They are set on the page *Settings* and kept in the account; changing them changes no conversation that exists |
+| **Defaults** | The agent's model or the team, and the Bedrock settings, every new conversation starts with; they name no notebook, which each conversation chooses in its gear. They are set on the page *Settings* and kept in the account; changing them changes no conversation that exists |
 | **Guidance** | What a notebook says it is for and the conventions it keeps, written in MemorySmith |
 | **Skill** | A written method for a task, served by the MCP server with `get_skill` |
 | **Agent profile** | A role a notebook declares in MemorySmith, in four parts: role, knowledge context, behavioral constraints and limits |
-| **Agent of a conversation** | What answers a conversation without a team: an agent profile of its main notebook, or the default assistant, on the model the conversation chose |
+| **Agent of a conversation** | What answers a conversation without a team: the model the conversation chose, which works, for each task, as the agent profile of the conversation's notebooks that fits it, or as none |
 | **Team** | What answers a conversation instead of one agent: a lead and its executors, with the limits the chat enforces on the conversation and its delegations — MemorySmith tools, budget, depth and concurrency. It belongs to the conversation, or to the defaults |
 | **Lead** | The model of a conversation with a team: it talks with the person and coordinates, with no profile of its own, and chooses for each part of a task an executor and the profile it works as |
 | **Executor** | A model of a team that takes the parts of a task the lead delegates; the lead is given what each does well and what it costs |
@@ -87,7 +87,7 @@ The chat is deliberately **not** (*declared*):
 
 1. The person opens the chat's host and signs in with their MemorySmith account; MemorySmith asks them to authorize the chat as a connector.
 2. Without an admitted subscription, the page says why and whom to ask ([RN-SUB-002](#subscriptions)).
-3. They start a conversation with a first message. Behind the gear at its top right they choose, before or after it, its main notebook and its auxiliary notebooks, one agent, a profile of the main notebook or the default assistant on a model their subscription allows, or a team, a lead model and executor models, and its Bedrock settings; they start from the defaults of the page *Settings* and each is chosen on its own; the composer chooses none of them.
+3. They start a conversation with a first message. Behind the gear at its top right they choose, before or after it, its main notebook and its auxiliary notebooks, one agent on a model their subscription allows, or a team, a lead model and executor models, and its Bedrock settings; they start from the defaults of the page *Settings* and each is chosen on its own; the composer chooses none of them.
 4. The answer streams as it is written; each MemorySmith tool call and each delegation appears in the conversation, collapsed, with its arguments and result. The gear shows the context a run starts with, section by section and notebook by notebook, each model call with what was sent and what came back, and the events of the runs.
 5. They may stop a run, change the settings between messages, attach files to the conversation, rename or delete it, and find a conversation by its title with the search of the header.
 
@@ -129,7 +129,7 @@ Codes are append-only: never renumbered, never reused. A rule that stops holding
 - **RN-CHAT-003** A Bedrock failure is shown in words a person understands, by its kind: too many requests, the model not enabled, the conversation too long for the model, Bedrock unavailable, or another failure.
 - **RN-CHAT-004** A run that fails after the person's message is kept keeps its failure after that message, so the conversation still shows it after the run ends and after signing in again; the failure is never given to a model as part of the conversation. A run refused before it keeps the message keeps nothing: the message goes back to where the person wrote it, with the failure shown beside it.
 - **RN-CHAT-005** A conversation may set a temperature or a top P, not both, a ceiling for each answer's tokens under the one the quota and the model set, and up to four stop sequences; every model call of its runs sends them to Bedrock. Every call it makes is listed in its settings with what was sent (model, sections of the system prompt, number of messages and tools, inference and guardrail configuration) and what came back (stop reason, latency, tokens, guardrail units, cost), never with its text.
-- **RN-CHAT-006** A new conversation starts with the defaults of the account, which name no notebook and no profile, within what the subscription allows now, and the gear changes only its own conversation; changing the defaults changes no conversation that exists.
+- **RN-CHAT-006** A new conversation starts with the defaults of the account, which name no notebook, within what the subscription allows now, and the gear changes only its own conversation; changing the defaults changes no conversation that exists.
 
 ### MemorySmith tools
 
@@ -141,14 +141,14 @@ Codes are append-only: never renumbered, never reused. A rule that stops holding
 ### Notebooks of a conversation
 
 - **RN-NBK-001** A conversation has at most one main notebook and up to eight auxiliary notebooks, chosen among those the person reaches in MemorySmith; a notebook shared with them to read only can only be auxiliary. They are chosen in two combos, one for the main notebook and one for the auxiliary ones, each option with the notebook's name, description, count of notes and access, found by its name or description and filtered by tags; a read-only notebook is listed for the main one but cannot be chosen.
-- **RN-NBK-002** A run reads, for every notebook of its conversation, the main one first, its context, the templates of its folders that have one, and its agent profiles: the one the main notebook works as, and those an auxiliary notebook declares, as reference; the context says which notebook it writes in and which it only reads.
+- **RN-NBK-002** A run reads, for every notebook of its conversation, the main one first, its context, the templates of its folders that have one, and, for one agent, its agent profiles in full, up to four of each notebook; the context says which notebook it writes in and which it only reads.
 - **RN-NBK-003** In a conversation with notebooks, a MemorySmith tool that names a notebook is called only for one of them, and a tool that writes only for the main one. The same holds every delegation of its runs. A tool the server does not declare read-only writes. Any other call returns a tool error to the model, which the run goes on with. A conversation with no notebook is held to none.
 
 ### Context from MemorySmith
 
-- **RN-CTX-001** The system prompt is assembled in this order: the chat's preamble (who the assistant works for, on which model, today's date); the instructions of the MCP server; `whoami`; for each notebook of the conversation, its context, templates and profiles ([RN-NBK-002](#notebooks-of-a-conversation)), with the instruction to work as the main notebook's profile when it has one; which notebook it writes in and which it reads; the project's instructions; for a lead, its executors with what each does well and its price, the profiles it may give them, and the team's limits. The person's messages follow it. Skills are not in it: the model reads one with `get_skill` when a task needs it.
+- **RN-CTX-001** The system prompt is assembled in this order: the chat's preamble (who the assistant works for, on which model, today's date); the instructions of the MCP server; `whoami`; for each notebook of the conversation, its context, templates and profiles ([RN-NBK-002](#notebooks-of-a-conversation)), with, for one agent, the instruction to choose a profile for each task; which notebook it writes in and which it reads; the project's instructions; for a lead, its executors with what each does well and its price, the profiles it may give them, and the team's limits. The person's messages follow it. Skills are not in it: the model reads one with `get_skill` when a task needs it.
 - **RN-CTX-002** The chat keeps nothing of MemorySmith: guidance, profiles and skills are read at the start of each run, and what a run read of them is kept in the history only as a note that it was read.
-- **RN-CTX-003** A conversation opened with an agent profile works as it: the profile is in its context, and every Work session it opens names it.
+- **RN-CTX-003** No person chooses a conversation's profile: one agent chooses, for each task, the profile of its notebooks whose description fits it, says which, and names it in the Work session of that task when it is of the main notebook; a team's lead chooses one for each executor ([RN-DEL-001](#delegation)).
 - **RN-CTX-004** The person sees, in the conversation's settings, the context a run would start with now, section by section and grouped by notebook, with its size.
 
 ### Guardrail
@@ -166,7 +166,7 @@ Codes are append-only: never renumbered, never reused. A rule that stops holding
 
 - **RN-AGT-001** A conversation, or the defaults, has one agent or a team: a lead, the conversation's model, with no profile; executors, one to eight models, each once; the MemorySmith tools the conversation may call (all, unless the API is told otherwise; the page does not set them); a budget per conversation (or none); and the depth, concurrency and budget of its delegations. A team has no name and is kept with the conversation.
 - **RN-AGT-002** A team narrows the subscription and never widens it: the lead and every executor are in the entitlement, and its depth and concurrency are within the subscription's caps; a subscription with depth 0 allows no team.
-- **RN-AGT-003** Choosing a team changes none of a conversation's notebooks and clears its profile, since the lead has none; a conversation with a team is offered only its tools, has any other tool call refused as a tool error, and stops at its budget, saying so.
+- **RN-AGT-003** Choosing a team changes none of a conversation's notebooks; a conversation with a team is offered only its tools, has any other tool call refused as a tool error, and stops at its budget, saying so.
 - **RN-AGT-004** The conversation's settings show its agent and model, or its lead, its executors and its limits, and the lead is given its executors, the profiles of the conversation's notebooks and the limits.
 
 ### Delegation
@@ -200,6 +200,6 @@ The tests of `memorysmithapp-chat-backend/apps/api` hold each rule against a fak
 | RN-CHAT-005, RN-NBK-001 to RN-NBK-003 | `src/run.test.ts`: the notebooks as cards, a reader-only main notebook refused, the context of several notebooks in order, a write outside the main notebook refused, the inference settings sent and validated, the calls listed without their text; `src/conversations.test.ts` of the page: the search and the groups by day; on staging: a conversation with a main and an auxiliary notebook |
 | RN-CHAT-001 to RN-CHAT-004, RN-USE-001, RN-USE-002 | `src/run.test.ts`: streaming, metering, the quota, the words of each failure, a failure kept and left out of the history; `src/transcript.test.ts` of the page: a kept failure shown; on staging: a conversation with an enabled model, and one with a model not enabled |
 | RN-USE-003 | `src/app.test.ts` and `memorysmithapp-chat-tools/src/commands.test.ts`: the reports |
-| RN-MCP-001 to RN-MCP-004, RN-CTX-001 to RN-CTX-004 | `src/run.test.ts`: the tools listed live, a tool error, the stop, the order of the context and what is not kept |
+| RN-MCP-001 to RN-MCP-004, RN-CTX-001 to RN-CTX-004 | `src/run.test.ts`: the tools listed live, a tool error, the stop, the order of the context, the profiles offered to one agent to choose from and the profile of a Work session left to it, and what is not kept |
 | RN-GRD-001, RN-GRD-002 | `src/run.test.ts`: the guarded message, a call refused with no guardrail, an intervention; `test/api.test.ts`: the guardrail and its version declared and given to the function |
 | RN-CHAT-006, RN-AGT-001 to RN-AGT-004, RN-DEL-001 to RN-DEL-004 | `src/run.test.ts`: the defaults kept and a new conversation started from them, a team within the subscription with executors each once, the lead with no profile and told each executor's strengths and price, a tool excluded, the budget, a delegation to an executor as a profile, refused for an executor or a profile it does not have, its depth, its concurrency, its notebooks, and its cost; on staging: a conversation with a team whose lead delegates |

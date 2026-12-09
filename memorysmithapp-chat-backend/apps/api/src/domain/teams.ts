@@ -1,8 +1,8 @@
 /**
  * The team of a conversation, and the delegations inside it (ADR-018).
  *
- * A conversation is answered by an agent, a model with optionally a profile of
- * its main notebook, or by a team: a lead, the conversation's model with no
+ * A conversation is answered by one agent, a model that chooses a profile of
+ * its notebooks for each task, or by a team: a lead, the conversation's model with no
  * profile, and executors, each a model of the subscription. The lead is told
  * what each executor does well and what it costs, and the profiles of the
  * conversation's notebooks; it delegates a task to an executor, as one of those

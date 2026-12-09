@@ -32,7 +32,7 @@ export function Workspace({ me, config, onSignOut, onChanged }: { me: Me; config
   const { t } = useTranslation();
   const [projects, setProjects] = useState<Project[]>([]);
   const [conversations, setConversations] = useState<Conversation[]>([]);
-  const [defaults, setDefaults] = useState<ConversationSettings>({ team: null, model: me.subscription?.models[0]?.id ?? '', notebook: null, profile: null, readNotebooks: [], inference: null });
+  const [defaults, setDefaults] = useState<ConversationSettings>({ team: null, model: me.subscription?.models[0]?.id ?? '', notebook: null, readNotebooks: [], inference: null });
   const [settingsTab, setSettingsTab] = useState<GearTab | null>(null);
   const [view, setView] = useState<View>({ kind: 'new' });
   const [query, setQuery] = useState('');

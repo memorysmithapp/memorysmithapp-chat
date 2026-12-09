@@ -24,7 +24,6 @@ export interface ConversationSettings {
   readonly model: string;
   readonly notebook: string | null;
   readonly readNotebooks: readonly string[];
-  readonly profile: string | null;
   readonly team: Team | null;
   readonly inference: InferenceSettings | null;
 }
@@ -41,8 +40,6 @@ export interface Conversation {
   readonly readNotebooks?: readonly string[];
   /** What it sends to Bedrock beside the messages; absent means the defaults. */
   readonly inference?: InferenceSettings | null;
-  /** The agent profile of that notebook it works as; null under a team, whose lead has none. */
-  readonly profile: string | null;
   readonly model: string;
   readonly messageCount: number;
   readonly bytes: number;

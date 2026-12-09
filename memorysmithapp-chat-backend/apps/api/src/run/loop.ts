@@ -511,7 +511,6 @@ export async function run(input: RunInput, deps: RunDeps): Promise<RunOutcome> {
       model,
       notebook: conversation.notebook,
       readNotebooks: conversation.readNotebooks ?? [],
-      profile: conversation.profile ?? null,
       projectInstructions: input.projectInstructions,
       team,
       teamProfiles,
@@ -546,7 +545,7 @@ export async function run(input: RunInput, deps: RunDeps): Promise<RunOutcome> {
   const outcome = await runLevel({
     depth: 0,
     delegation: null,
-    profile: team ? null : (conversation.profile ?? null),
+    profile: null,
     model,
     system: systemTextOf(sections),
     sections: sections.map((section) => section.title),

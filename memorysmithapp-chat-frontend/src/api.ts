@@ -135,7 +135,6 @@ export interface Conversation {
   readonly notebook: string | null;
   readonly readNotebooks?: readonly string[];
   readonly inference?: Inference | null;
-  readonly profile: string | null;
   readonly model: string;
   readonly costUsd: number;
   readonly messageCount: number;
@@ -155,7 +154,6 @@ export interface ConversationSettings {
   readonly team: Team | null;
   readonly model: string;
   readonly notebook: string | null;
-  readonly profile: string | null;
   readonly readNotebooks: readonly string[];
   readonly inference: Inference | null;
 }
@@ -164,7 +162,6 @@ export const settingsOf = (c: Conversation): ConversationSettings => ({
   team: c.team ?? null,
   model: c.model,
   notebook: c.notebook,
-  profile: c.profile,
   readNotebooks: c.readNotebooks ?? [],
   inference: c.inference ?? null,
 });
@@ -241,12 +238,6 @@ export interface Team {
   readonly tools: readonly string[] | null;
   readonly budgetUsd: number | null;
   readonly delegation: { readonly maxDepth: number; readonly maxConcurrent: number; readonly budgetUsd: number };
-}
-
-/** An agent profile of a notebook, with what MemorySmith says it is for. */
-export interface ProfileEntry {
-  readonly name: string;
-  readonly description: string;
 }
 
 export interface Totals {

@@ -319,7 +319,7 @@ export function appOf(settings: Settings, deps: Deps): Hono<Env> {
   /**
    * The settings a body names, read over the current ones: each changes only
    * when the body names it, within the subscription (RN-CHAT-001, RN-NBK-001,
-   * RN-CHAT-005, RN-AGT-001). A team's lead has no profile (RN-AGT-003).
+   * RN-CHAT-005, RN-AGT-001). No profile is chosen: the model chooses one for each task (RN-CTX-003).
    */
   const settingsFrom = async (
     c: Context<Env>,
@@ -334,9 +334,8 @@ export function appOf(settings: Settings, deps: Deps): Hono<Env> {
     const notebookChanged = 'notebook' in body;
     if (notebookChanged) {
       const notebook = text(body['notebook'], 64) || null;
-      next = { ...next, notebook, ...(notebook !== current.notebook ? { profile: null } : {}) };
+      next = { ...next, notebook };
     }
-    if ('profile' in body) next = { ...next, profile: text(body['profile'], 120) || null };
     if ('readNotebooks' in body || notebookChanged) {
       const readNotebooks = ('readNotebooks' in body ? notebookListOf(body['readNotebooks']) : [...next.readNotebooks]).filter((id: string) => id !== next.notebook);
       if (readNotebooks.length > MAX_READ_NOTEBOOKS) return refuse(400, 'invalid', `A conversation reads at most ${MAX_READ_NOTEBOOKS} auxiliary notebooks.`);
@@ -355,7 +354,6 @@ export function appOf(settings: Settings, deps: Deps): Hono<Env> {
         next = { ...next, team: team.team };
       }
     }
-    if (next.team) next = { ...next, profile: null };
     const added = next.readNotebooks.filter((id) => !current.readNotebooks.includes(id));
     const mainChanged = next.notebook !== current.notebook ? next.notebook : null;
     if (mainChanged || added.length > 0) {
@@ -370,18 +368,16 @@ export function appOf(settings: Settings, deps: Deps): Hono<Env> {
     model: conversation.model,
     notebook: conversation.notebook,
     readNotebooks: conversation.readNotebooks ?? [],
-    profile: conversation.profile,
     team: conversation.team ?? null,
     inference: conversation.inference ?? null,
   });
-  /** The defaults name no notebook and so no profile: a conversation's gear chooses them (RN-CHAT-006). */
-  const noNotebooks = <T extends object>(settings: T): T => ({ ...settings, notebook: null, readNotebooks: [], profile: null });
+  /** The defaults name no notebook: a conversation's gear chooses them (RN-CHAT-006). */
+  const noNotebooks = <T extends object>(settings: T): T => ({ ...settings, notebook: null, readNotebooks: [] });
 
   const blankSettings = (subscription: Subscription): ConversationSettings => ({
     model: subscription.models[0] ?? '',
     notebook: null,
     readNotebooks: [],
-    profile: null,
     team: null,
     inference: null,
   });
@@ -398,15 +394,6 @@ export function appOf(settings: Settings, deps: Deps): Hono<Env> {
     const outcome = await session.call('list_notebooks', {});
     if (outcome.isError) return c.json({ error: 'memorysmith', message: outcome.text }, 502);
     return c.json({ notebooks: notebooksOf(outcome.text) });
-  });
-
-  admitted.get('/memorysmith/notebooks/:notebook/profiles', async (c) => {
-    const session = await deps.mcp.open(c.get('accessToken'));
-    const outcome = await session.call('list_agent_profiles', { notebook: c.req.param('notebook') });
-    if (outcome.isError) return c.json({ error: 'memorysmith', message: outcome.text }, 502);
-    return c.json({
-      profiles: listOf(outcome.text).map((p) => ({ name: String(p['name'] ?? ''), description: String(p['description'] ?? '') })).filter((p) => p.name),
-    });
   });
 
   admitted.get('/memorysmith/whoami', async (c) => {
@@ -553,7 +540,6 @@ export function appOf(settings: Settings, deps: Deps): Hono<Env> {
         model,
         notebook: conversation.notebook,
         readNotebooks: conversation.readNotebooks ?? [],
-        profile: conversation.profile,
         projectInstructions: project?.instructions ?? null,
         team,
         today: new Date().toISOString().slice(0, 10),

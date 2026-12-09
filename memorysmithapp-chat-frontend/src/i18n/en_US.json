@@ -179,13 +179,6 @@
     }
   },
   "agentTab": {
-    "agent": "Agent",
-    "agentHint": "An agent profile of the main notebook: its name, description and knowledge come from MemorySmith.",
-    "agentNeedsNotebook": "Choose a main notebook in the Notebooks tab to use one of its profiles.",
-    "defaultAssistant": "Default assistant",
-    "defaultAssistantDetail": "No profile: it follows only the notebooks’ guidance.",
-    "searchProfiles": "Search profiles",
-    "profilesFoot": "The profiles are the main notebook’s; for another profile, change the notebook in the Notebooks tab.",
     "model": "Model",
     "modelHint": "The model the agent runs on in this conversation.",
     "searchModels": "Search models",
@@ -204,7 +197,8 @@
     "executorsHint": "The models that take the tasks. The lead sees what each does well and what it costs. Up to {{limit}}.",
     "addExecutor": "Add an executor...",
     "executorsFoot": "The lead is also given the profiles of the conversation's notebooks, and chooses one for each task.",
-    "inNewConversations": "In new conversations"
+    "inNewConversations": "In new conversations",
+    "profilesByModel": "For each task, the agent chooses the profile of the conversation's notebooks that fits it best, by each one's description."
   },
   "models": {
     "documents": "Documents",

@@ -234,27 +234,36 @@ describe('the MemorySmith tools (RN-MCP-001 to RN-MCP-004)', () => {
 });
 
 describe('a conversation opened inside MemorySmith (RN-CTX-001 to RN-CTX-004)', () => {
-  it('puts the server instructions, whoami, the notebook, the profile and the project in order', async () => {
+  it('puts the server instructions, whoami, the notebook, its profiles and the project in order', async () => {
     const model = new ScriptedModel([answer('ok')]);
-    const w = await world({ model });
+    const w = await world({ model, mcp: new FakeMcp(undefined, { list_agent_profiles: () => ({ text: JSON.stringify([{ name: 'Editor' }]), isError: false }) }) });
     const { project } = (await (await w.as('/api/projects', { method: 'POST', json: { name: 'P', instructions: 'PROJECT RULES' } })).json()) as Body;
-    const id = await conversationIn(w, { projectId: project!['id'], notebook: 'nb1', profile: 'Editor' });
+    const id = await conversationIn(w, { projectId: project!['id'], notebook: 'nb1' });
     const { events } = await send(w, id, 'Hi');
     const system = String(model.calls[0]!.system[0] && 'text' in model.calls[0]!.system[0] ? model.calls[0]!.system[0].text : '');
-    const order = ['MemorySmith Chat', 'MemorySmith hosts notebooks.', 'You act as ana@example.com', 'GUIDANCE', 'ROLE: an editor.', 'PROJECT RULES'];
+    const order = ['MemorySmith Chat', 'MemorySmith hosts notebooks.', 'You act as ana@example.com', 'GUIDANCE', 'ROLE: an editor.', 'For each task, choose', 'PROJECT RULES'];
     const positions = order.map((part) => system.indexOf(part));
     expect(positions.every((p) => p >= 0)).toBe(true);
     expect([...positions].sort((a, b) => a - b)).toEqual(positions);
-    // The preamble, the server instructions, whoami, the notebook, its profile, working as it, the notebooks of the conversation, the project.
+    // The preamble, the server instructions, whoami, the notebook, its profiles, choosing one, the notebooks of the conversation, the project.
     expect(events.find((e) => e.event === 'context')!.data['sections']).toHaveLength(8);
     expect(system).not.toContain('get_skill ok');
   });
 
-  it('names the profile in every begin_work of the conversation', async () => {
+  it('leaves the profile of a begin_work to the model, which chooses it for the task', async () => {
     const mcp = new FakeMcp();
-    const w = await world({ model: new ScriptedModel([toolUse('begin_work', { kind: 'write-notes', description: 'x' }), answer('ok')]), mcp });
+    const w = await world({
+      model: new ScriptedModel([
+        toolUse('begin_work', { kind: 'write-notes', description: 'x', profile: 'Editor' }),
+        toolUse('begin_work', { kind: 'write-notes', description: 'y' }),
+        answer('ok'),
+      ]),
+      mcp,
+    });
     await send(w, await conversationIn(w, { notebook: 'nb1', profile: 'Editor' }), 'Write');
-    expect(mcp.calls.find((c) => c.name === 'begin_work')!.args).toMatchObject({ profile: 'Editor' });
+    const works = mcp.calls.filter((c) => c.name === 'begin_work').map((c) => c.args as Record<string, unknown>);
+    expect(works[0]).toMatchObject({ profile: 'Editor' });
+    expect(works[1]!['profile']).toBeUndefined();
   });
 
   it('reads MemorySmith again at every run, and stores none of it', async () => {
@@ -324,10 +333,10 @@ describe("a conversation's notebooks (RN-NBK-001 to RN-NBK-003)", () => {
     const mcp = mcpOf();
     const model = new ScriptedModel([answer('ok')]);
     const w = await world({ model, mcp });
-    const id = await conversationIn(w, { notebook: 'nb1', profile: 'Editor', readNotebooks: ['nb2'] });
+    const id = await conversationIn(w, { notebook: 'nb1', readNotebooks: ['nb2'] });
     await send(w, id, 'Hi');
     const system = String(model.calls[0]!.system[0] && 'text' in model.calls[0]!.system[0] ? model.calls[0]!.system[0].text : '');
-    const order = ['GUIDANCE of nb1', 'TEMPLATE of FOLDERnb10000000000', 'ROLE Editor', 'GUIDANCE of nb2', 'TEMPLATE of FOLDERnb20000000000', 'ROLE Profile of nb2'];
+    const order = ['GUIDANCE of nb1', 'TEMPLATE of FOLDERnb10000000000', 'ROLE Profile of nb1', 'GUIDANCE of nb2', 'TEMPLATE of FOLDERnb20000000000', 'ROLE Profile of nb2'];
     const positions = order.map((part) => system.indexOf(part));
     expect(positions.every((p) => p >= 0)).toBe(true);
     expect([...positions].sort((a, b) => a - b)).toEqual(positions);
@@ -336,7 +345,7 @@ describe("a conversation's notebooks (RN-NBK-001 to RN-NBK-003)", () => {
     expect(system).toContain('You also read the auxiliary notebooks nb2, which you never write in.');
     // The gear shows the same context without a run, and stores none of it.
     const { sections } = (await (await w.as(`/api/conversations/${id}/context`)).json()) as { sections: { notebook?: string; part?: string }[] };
-    expect(sections.filter((s) => s.notebook).map((s) => `${s.notebook}:${s.part}`)).toEqual(['nb1:context', 'nb1:templates', 'nb1:profile', 'nb2:context', 'nb2:templates', 'nb2:profiles']);
+    expect(sections.filter((s) => s.notebook).map((s) => `${s.notebook}:${s.part}`)).toEqual(['nb1:context', 'nb1:templates', 'nb1:profiles', 'nb2:context', 'nb2:templates', 'nb2:profiles']);
     expect(JSON.stringify([...w.tables.data.items.values()])).not.toContain('GUIDANCE');
   });
 
@@ -385,15 +394,15 @@ describe("a conversation's settings for Bedrock and its calls (RN-CHAT-005)", ()
     expect(model.calls[0]!.topP).toBeUndefined();
   });
 
-  it('changes the model, and puts a team on the conversation, whose lead has no profile', async () => {
+  it('changes the model, and puts a team on the conversation', async () => {
     const w = await world();
-    const id = await conversationIn(w, { notebook: 'nb1', profile: 'Editor' });
+    const id = await conversationIn(w, { notebook: 'nb1' });
     const put = (json: unknown) => w.as(`/api/conversations/${id}`, { method: 'PUT', json });
     expect((await put({ model: 'anthropic.claude-opus-5-5' })).status).toBe(403);
     const changed = (await (await put({ model: 'amazon.nova-micro' })).json()) as Body;
     expect(changed['conversation']!['model']).toBe('amazon.nova-micro');
     const under = (await (await put({ team: TEAM })).json()) as Body;
-    expect(under['conversation']).toMatchObject({ team: { executors: ['amazon.nova-micro'] }, model: 'amazon.nova-micro', notebook: 'nb1', profile: null });
+    expect(under['conversation']).toMatchObject({ team: { executors: ['amazon.nova-micro'] }, model: 'amazon.nova-micro', notebook: 'nb1' });
     const back = (await (await put({ team: null })).json()) as Body;
     expect(back['conversation']).toMatchObject({ team: null, model: 'amazon.nova-micro' });
   });
@@ -431,12 +440,12 @@ describe('the defaults of a new conversation (RN-CHAT-006)', () => {
     expect(kept['conversation']!['team'] ?? null).toBeNull();
   });
 
-  it('names no notebook and no profile: the gear of a conversation chooses them', async () => {
+  it('names no notebook: the gear of a conversation chooses them', async () => {
     const w = await world();
-    const put = (await (await w.as('/api/defaults', { method: 'PUT', json: { notebook: 'nb1', readNotebooks: ['nb2'], profile: 'Editor' } })).json()) as Body;
-    expect(put['defaults']).toMatchObject({ notebook: null, readNotebooks: [], profile: null });
+    const put = (await (await w.as('/api/defaults', { method: 'PUT', json: { notebook: 'nb1', readNotebooks: ['nb2'] } })).json()) as Body;
+    expect(put['defaults']).toMatchObject({ notebook: null, readNotebooks: [] });
     const created = (await (await w.as('/api/conversations', { method: 'POST', json: { notebook: 'nb1' } })).json()) as Body;
-    expect(created['conversation']).toMatchObject({ notebook: 'nb1', profile: null });
+    expect(created['conversation']).toMatchObject({ notebook: 'nb1' });
   });
 });
 
@@ -471,8 +480,8 @@ describe('teams (RN-AGT-001 to RN-AGT-004)', () => {
     const model = new ScriptedModel([answer('ok')]);
     const mcp = new FakeMcp();
     const w = await world({ model, mcp });
-    const created = (await (await w.as('/api/conversations', { method: 'POST', json: { team: TEAM, model: 'amazon.nova-lite', notebook: 'nb1', profile: 'Editor' } })).json()) as Body;
-    expect(created['conversation']).toMatchObject({ model: 'amazon.nova-lite', notebook: 'nb1', profile: null });
+    const created = (await (await w.as('/api/conversations', { method: 'POST', json: { team: TEAM, model: 'amazon.nova-lite', notebook: 'nb1' } })).json()) as Body;
+    expect(created['conversation']).toMatchObject({ model: 'amazon.nova-lite', notebook: 'nb1' });
     await send(w, created['conversation']!['id'] as string, 'Hi');
     expect(model.calls[0]!.modelId).toMatch(/lite$/);
     expect(mcp.calls.find((c) => c.name === 'get_agent_profile')).toBeUndefined();

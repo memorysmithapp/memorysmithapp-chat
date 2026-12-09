@@ -7,11 +7,12 @@
  * 3. `whoami`: who the connector acts as, and the reading path;
  * 4. for every notebook of the conversation, the main one first: its context
  *    (guidance, folders, tables, style), the templates of its folders that have
- *    one, and its agent profiles: the one the main notebook works as, and
- *    those an auxiliary notebook declares, as reference;
- * 5. which notebook it writes in and which it only reads (RN-NBK-002);
- * 6. the project's instructions;
- * 7. under a team, its executors, the profiles they may work as, and the
+ *    one, and, for one agent, its agent profiles;
+ * 5. for one agent with profiles, to choose for each task the profile that
+ *    fits it and work as it (RN-CTX-003);
+ * 6. which notebook it writes in and which it only reads (RN-NBK-002);
+ * 7. the project's instructions;
+ * 8. under a team, its executors, the profiles they may work as, and the
  *    limits the chat enforces on it.
  *
  * The person's messages follow it. Skills stay out: the model reads one with
@@ -32,7 +33,7 @@ export interface ContextSection {
   readonly part?: 'context' | 'templates' | 'profile' | 'profiles';
 }
 
-/** The most templates read from one notebook, and the most profiles of an auxiliary notebook. */
+/** The most templates read from one notebook, and the most profiles read in full from one. */
 export const MAX_TEMPLATES = 12;
 export const MAX_REFERENCE_PROFILES = 4;
 
@@ -45,8 +46,6 @@ export interface ContextInput {
   readonly notebook: string | null;
   /** The auxiliary notebooks, read only. */
   readonly readNotebooks?: readonly string[];
-  /** The agent profile it works as, in the main notebook. */
-  readonly profile: string | null;
   readonly projectInstructions: string | null;
   readonly team: Team | null;
   /** The profiles of the conversation's notebooks, read once a run under a team; read here when absent. */
@@ -54,6 +53,12 @@ export interface ContextInput {
   readonly today: string;
   readonly attachmentNote: string | null;
 }
+
+/** How one agent uses the profiles of its notebooks: specializations it chooses by the task (RN-CTX-003). */
+export const CHOOSE_PROFILE = [
+  "The agent profiles above are specializations of the conversation's notebooks. For each task, choose the one whose description and role fit it best, and work as it: its role, knowledge context, behavioral constraints and limits, beside the notebook's guidance.",
+  'Say which profile you work as. When a task writes in the main notebook as one of its profiles, name it as the profile of that begin_work. When none fits, work without one.',
+].join('\n');
 
 /** The tools whose answer carries guidance, a profile or a skill: read during a run, never kept. */
 export const NOT_KEPT = new Set([
@@ -168,22 +173,15 @@ export async function contextOf(input: ContextInput): Promise<ContextSection[]> 
       sections.push({ source: 'memorysmith', title: `MemorySmith: the note templates of the notebook ${notebook.id}`, text: templates.join('\n\n'), notebook: notebook.id, part: 'templates' });
     }
 
-    if (notebook.main && input.profile) {
-      const profile = await read('get_agent_profile', { notebook: notebook.id, name: input.profile });
-      sections.push({ source: 'memorysmith', title: `MemorySmith: the agent profile ${input.profile}`, text: profile.text, notebook: notebook.id, part: 'profile' });
-      sections.push({
-        source: 'chat',
-        title: 'Work as the profile',
-        text: `Work as the agent profile "${input.profile}" above: its role, knowledge context, behavioral constraints and limits are how you work in this conversation, beside the notebook's guidance. Every begin_work of this conversation names it as its profile.`,
-      });
-    } else if (!notebook.main) {
+    // One agent chooses its profile for each task from all of them; a team's lead is given them as a list, in its policy.
+    if (!input.team) {
       const list = await read('list_agent_profiles', { notebook: notebook.id });
       const names = list.ok ? profileListOf(list.text).map((p) => p.name).slice(0, MAX_REFERENCE_PROFILES) : [];
       if (names.length > 0) {
         const profiles = await Promise.all(names.map(async (name) => `## ${name}\n\n${(await read('get_agent_profile', { notebook: notebook.id, name })).text}`));
         sections.push({
           source: 'memorysmith',
-          title: `MemorySmith: the agent profiles of the notebook ${notebook.id}, as reference`,
+          title: `MemorySmith: the agent profiles of the notebook ${notebook.id}`,
           text: profiles.join('\n\n'),
           notebook: notebook.id,
           part: 'profiles',
@@ -193,6 +191,9 @@ export async function contextOf(input: ContextInput): Promise<ContextSection[]> 
     return sections;
   }));
   sections.push(...perNotebook.flat());
+  if (perNotebook.flat().some((section) => section.part === 'profiles')) {
+    sections.push({ source: 'chat', title: 'Choose the profile', text: CHOOSE_PROFILE });
+  }
   if (notebooks.length > 0) {
     sections.push({ source: 'chat', title: "The conversation's notebooks", text: scopeTextOf(input.notebook, readNotebooks) });
   }

@@ -10,13 +10,12 @@ import {
   type ConversationSettings,
   type Inference,
   type NotebookEntry,
-  type ProfileEntry,
   type StreamEvent,
   type Team,
 } from '../api';
 import { Combo, type ComboOption } from './Combo';
 import { Button, Segmented } from './controls';
-import { AgentProfileIcon, BookIcon, CloseIcon, CpuIcon } from './icons';
+import { BookIcon, CloseIcon, CpuIcon } from './icons';
 import type { WorkspaceData } from './Workspace';
 
 export type GearTab = 'notebooks' | 'agent' | 'context' | 'calls' | 'settings' | 'events';
@@ -171,7 +170,7 @@ function NotebooksTab({ settings, change, notebooks, error }: TabProps & { error
           searchLabel={t('notebooks.search')}
           footer={t('notebooks.mainFoot')}
           disabled={notebooks === null}
-          onChange={(id) => void change({ notebook: id || null, readNotebooks: settings.readNotebooks.filter((n) => n !== id), profile: null })}
+          onChange={(id) => void change({ notebook: id || null, readNotebooks: settings.readNotebooks.filter((n) => n !== id) })}
         />
         <Combo
           multiple
@@ -194,27 +193,6 @@ function NotebooksTab({ settings, change, notebooks, error }: TabProps & { error
 // ---- Who answers: one agent, and the team it may delegate to (#28) -------------------------
 
 export const useForKey = (id: string) => `models.${id.replace(/\./g, '_')}`;
-
-/** The profiles of some notebooks, read from MemorySmith while the gear is open and kept nowhere. */
-export function useProfiles(notebookIds: readonly string[]): ReadonlyMap<string, ProfileEntry[]> {
-  const [profiles, setProfiles] = useState<ReadonlyMap<string, ProfileEntry[]>>(new Map());
-  const key = [...new Set(notebookIds)].sort().join(',');
-  useEffect(() => {
-    let alive = true;
-    const ids = key ? key.split(',') : [];
-    void Promise.all(
-      ids.map((id) =>
-        api<{ profiles: ProfileEntry[] }>(`/api/memorysmith/notebooks/${encodeURIComponent(id)}/profiles`)
-          .then((r) => [id, r.profiles] as const)
-          .catch(() => [id, []] as const),
-      ),
-    ).then((pairs) => alive && setProfiles(new Map(pairs.map(([id, list]) => [id, [...list]]))));
-    return () => {
-      alive = false;
-    };
-  }, [key]);
-  return profiles;
-}
 
 /** A model as an option of a combo: its name, what it is good for, and its price. */
 export function useModelOption() {
@@ -273,21 +251,14 @@ function TeamLimits({ team, data, onTeam }: { team: Team; data: WorkspaceData; o
   );
 }
 
-function AgentTab({ scope, settings, change, data, notebooks, nameOf }: TabProps) {
+function AgentTab({ scope, settings, change, data, nameOf }: TabProps) {
   const { t } = useTranslation();
   const models = data.me.subscription!.models;
   const modelOption = useModelOption();
   const team = settings.team;
-  const profiles = useProfiles(settings.notebook ? [settings.notebook] : []);
   const modelName = (id: string) => models.find((m) => m.id === id)?.name ?? id;
   const noDelegation = data.me.subscription!.subagents.maxDepth === 0;
 
-  const profileOptions: ComboOption[] = [
-    { value: '', title: t('agentTab.defaultAssistant'), detail: t('agentTab.defaultAssistantDetail') },
-    ...(settings.notebook
-      ? (profiles.get(settings.notebook) ?? []).map((p) => ({ value: p.name, title: p.name, ...(p.description ? { detail: p.description } : {}), group: nameOf(settings.notebook!) }))
-      : []),
-  ];
   const chooseMode = (mode: 'agent' | 'team') => {
     if (mode === 'team' && !team) void change({ team: teamToStart(data, settings.model) });
     if (mode === 'agent' && team) void change({ team: null });
@@ -302,7 +273,6 @@ function AgentTab({ scope, settings, change, data, notebooks, nameOf }: TabProps
         ...writesIn,
       ]
     : [
-        ...(scope === 'defaults' ? [] : [[t('agentTab.agent'), settings.profile ?? t('agentTab.defaultAssistant')] as [string, string]]),
         [t('agentTab.model'), modelName(settings.model)],
         ...writesIn,
       ];
@@ -319,18 +289,6 @@ function AgentTab({ scope, settings, change, data, notebooks, nameOf }: TabProps
         {noDelegation && <p className="field-hint">{t('team.noDelegation')}</p>}
         {!team ? (
           <>
-            {scope !== 'defaults' && <Combo
-              label={t('agentTab.agent')}
-              hint={settings.notebook ? t('agentTab.agentHint') : t('agentTab.agentNeedsNotebook')}
-              icon={<AgentProfileIcon width={18} height={18} />}
-              options={profileOptions}
-              value={settings.profile ?? ''}
-              placeholder={t('agentTab.defaultAssistant')}
-              searchLabel={t('agentTab.searchProfiles')}
-              footer={t('agentTab.profilesFoot')}
-              disabled={notebooks === null}
-              onChange={(name) => void change({ profile: name || null })}
-            />}
             <Combo
               label={t('agentTab.model')}
               hint={t('agentTab.modelHint')}
@@ -342,6 +300,7 @@ function AgentTab({ scope, settings, change, data, notebooks, nameOf }: TabProps
               footer={t('agentTab.modelsFoot')}
               onChange={(model) => void change({ model })}
             />
+            <p className="field-hint">{t('agentTab.profilesByModel')}</p>
           </>
         ) : (
           <>

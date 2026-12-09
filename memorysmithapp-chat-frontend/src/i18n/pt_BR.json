@@ -179,13 +179,6 @@
     }
   },
   "agentTab": {
-    "agent": "Agente",
-    "agentHint": "Um perfil de agente do caderno principal: o nome, a descrição e o que ele sabe vêm do MemorySmith.",
-    "agentNeedsNotebook": "Escolha um caderno principal na aba Cadernos para usar um dos perfis dele.",
-    "defaultAssistant": "Assistente padrão",
-    "defaultAssistantDetail": "Sem perfil: segue só a orientação dos cadernos.",
-    "searchProfiles": "Buscar perfis",
-    "profilesFoot": "Os perfis são do caderno principal; para outro perfil, troque o caderno na aba Cadernos.",
     "model": "Modelo",
     "modelHint": "Em que modelo o agente roda nesta conversa.",
     "searchModels": "Buscar modelos",
@@ -204,7 +197,8 @@
     "executorsHint": "Os modelos que recebem as tarefas. O líder vê o ponto forte e o preço de cada um. Até {{limit}}.",
     "addExecutor": "Adicionar executor...",
     "executorsFoot": "O líder também recebe os perfis dos cadernos da conversa e escolhe um para cada tarefa.",
-    "inNewConversations": "Nas novas conversas"
+    "inNewConversations": "Nas novas conversas",
+    "profilesByModel": "A cada tarefa, o agente escolhe o perfil dos cadernos da conversa que melhor se encaixa, pela descrição de cada um."
   },
   "models": {
     "documents": "Documentos",
