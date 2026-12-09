@@ -2,18 +2,21 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { dollars, size } from '../api';
 import { applyTheme, storedTheme, storeLanguage, type ThemeChoice } from '../preferences';
+import { Avatar, Segmented, UsageBar } from './controls';
+import { ChevronRightIcon, MonitorIcon, MoonIcon, SignOutIcon, SunIcon } from './icons';
 import type { WorkspaceData } from './Workspace';
 
-export const initialsOf = (email: string) =>
-  email
-    .split('@')[0]!
-    .split(/[._-]+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]!.toUpperCase())
-    .join('') || '?';
+const THEMES = [
+  { value: 'light', Icon: SunIcon },
+  { value: 'dark', Icon: MoonIcon },
+  { value: 'system', Icon: MonitorIcon },
+] as const;
 
-/** The person's menu: who is signed in, the subscription, the theme, the language, and the way out. */
+/**
+ * The person's menu, as MemorySmith's user menu: who is signed in, what the
+ * subscription allows and how much of it is used, the theme and the language,
+ * the profile in MemorySmith, the way out, and the version at its foot.
+ */
 export function AccountMenu({ data, onSignOut }: { data: WorkspaceData; onSignOut: () => void }) {
   const { t, i18n } = useTranslation();
   const [open, setOpen] = useState(false);
@@ -43,95 +46,83 @@ export function AccountMenu({ data, onSignOut }: { data: WorkspaceData; onSignOu
     storeLanguage(language);
     void i18n.changeLanguage(language);
   };
-  const go = (kind: 'agents' | 'usage') => {
-    setOpen(false);
-    data.open({ kind });
-  };
 
   const renews = new Date(`${subscription.usage.renewsOn}T12:00:00Z`).toLocaleDateString(i18n.language.replace('_', '-'), { day: 'numeric', month: 'long' });
-  const usedShare = subscription.usage.quotaUsd > 0 ? subscription.usage.costUsd / subscription.usage.quotaUsd : 0;
-  const storageShare = subscription.storage.quotaBytes > 0 ? subscription.storage.usedBytes / subscription.storage.quotaBytes : 0;
+  const { usage, storage } = subscription;
 
   return (
-    <div ref={box}>
-      <button className="avatar" aria-haspopup="menu" aria-expanded={open} aria-label={t('account.open')} onClick={() => setOpen(!open)}>
-        {initialsOf(data.me.email)}
+    <div className="user-menu" ref={box}>
+      <button className="user-menu-trigger" aria-haspopup="menu" aria-expanded={open} aria-label={t('account.open')} onClick={() => setOpen(!open)}>
+        <Avatar email={data.me.email} size={32} />
       </button>
       {open && (
-        <div className="menu" role="menu">
-          <section className="identity">
-            <span className="avatar" aria-hidden="true" style={{ display: 'grid', placeItems: 'center' }}>
-              {initialsOf(data.me.email)}
-            </span>
-            <div style={{ minWidth: 0 }}>
-              <div className="strong" style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                {data.me.email}
-              </div>
-              <div className="chips">
-                <span className={`badge ${subscription.status === 'active' ? 'ok' : 'accent'}`}>{t(`account.status.${subscription.status === 'active' ? 'active' : 'trial'}`)}</span>
+        <div className="menu user-menu-panel" role="menu" aria-label={t('account.open')}>
+          <div className="user-menu-top" role="none">
+            <div className="user-menu-identity">
+              <Avatar email={data.me.email} size={44} />
+              <div className="user-menu-who">
+                <span className="user-menu-email">{data.me.email}</span>
               </div>
             </div>
-          </section>
-          <section>
-            <h4>{t('account.subscription')}</h4>
-            <Meter label={t('usage.month')} share={usedShare} text={`${dollars(subscription.usage.costUsd)} / ${dollars(subscription.usage.quotaUsd)}`} />
-            <Meter label={t('storage')} share={storageShare} text={`${size(subscription.storage.usedBytes)} / ${size(subscription.storage.quotaBytes)}`} />
-            <div className="row small" style={{ justifyContent: 'space-between' }}>
-              <span className="muted">{t('account.models', { count: subscription.models.length })}</span>
-              <span className="muted">{t('account.renews', { date: renews })}</span>
+            <div className="user-menu-chips">
+              {subscription.status === 'trial' && <span className="chip">{t('account.status.trial')}</span>}
+              <span className="chip">{t('account.models', { count: subscription.models.length })}</span>
             </div>
-            <div className="row small">
-              <button className="link small" onClick={() => go('usage')}>
-                {t('usage.title')}
-              </button>
-              <button className="link small" onClick={() => go('agents')}>
-                {t('agent.plural')}
-              </button>
+            <UsageBar label={t('usage.month')} used={dollars(usage.costUsd)} of={dollars(usage.quotaUsd)} share={usage.quotaUsd > 0 ? usage.costUsd / usage.quotaUsd : 0} />
+            <UsageBar
+              label={t('storage')}
+              used={size(storage.usedBytes)}
+              of={size(storage.quotaBytes)}
+              share={storage.quotaBytes > 0 ? storage.usedBytes / storage.quotaBytes : 0}
+            />
+            <div className="user-menu-facts">
+              <span>{t('account.renews', { date: renews })}</span>
             </div>
-          </section>
-          <section>
-            <h4>{t('account.theme')}</h4>
-            <div className="segmented" role="group" aria-label={t('account.theme')}>
-              {(['light', 'dark', 'system'] as const).map((choice) => (
-                <button key={choice} aria-pressed={theme === choice} onClick={() => chooseTheme(choice)}>
-                  {t(`account.themes.${choice}`)}
-                </button>
-              ))}
+          </div>
+          <div className="menu-divider" />
+          <div className="user-menu-settings" role="none">
+            <div className="user-menu-setting">
+              <p className="user-menu-caption">{t('account.theme')}</p>
+              <Segmented
+                inMenu
+                label={t('account.theme')}
+                value={theme}
+                onChange={chooseTheme}
+                options={THEMES.map(({ value, Icon }) => ({ value, label: t(`account.themes.${value}`), icon: <Icon width={14} height={14} /> }))}
+              />
             </div>
-            <h4>{t('account.language')}</h4>
-            <div className="segmented" role="group" aria-label={t('account.language')}>
-              {(['pt_BR', 'en_US'] as const).map((language) => (
-                <button key={language} aria-pressed={i18n.language === language} onClick={() => chooseLanguage(language)}>
-                  {language === 'pt_BR' ? 'Português' : 'English'}
-                </button>
-              ))}
+            <div className="user-menu-setting">
+              <p className="user-menu-caption">{t('account.language')}</p>
+              <Segmented
+                inMenu
+                label={t('account.language')}
+                value={i18n.language === 'pt_BR' ? 'pt_BR' : 'en_US'}
+                onChange={chooseLanguage}
+                options={[
+                  { value: 'pt_BR', label: 'Português' },
+                  { value: 'en_US', label: 'English' },
+                ]}
+              />
             </div>
-          </section>
-          <section>
-            <a className="item" href={data.config.memorysmith} target="_blank" rel="noopener" style={{ textDecoration: 'none' }}>
-              {t('account.profile')}
+          </div>
+          <div className="menu-divider" />
+          <div className="user-menu-items" role="none">
+            <a className="menu-item" role="menuitem" href={data.config.memorysmith} target="_blank" rel="noopener">
+              <span className="menu-item-label">{t('account.profile')}</span>
+              <ChevronRightIcon width={12} height={12} />
             </a>
-            <button className="item danger" onClick={onSignOut}>
-              {t('signOut')}
+            <div className="menu-divider" />
+            <button className="menu-item" role="menuitem" onClick={onSignOut}>
+              <SignOutIcon width={14} height={14} />
+              <span className="menu-item-label">{t('signOut')}</span>
             </button>
-            <span className="muted small">
-              {t('environmentLine', { environment: data.config.environment, version: data.config.version, commit: data.config.commit.slice(0, 7) })}
-            </span>
-          </section>
+          </div>
+          <div className="menu-divider" />
+          <div className="user-menu-foot" role="none">
+            <p className="user-menu-version">{t('account.version', { version: data.config.version, commit: data.config.commit.slice(0, 7) })}</p>
+          </div>
         </div>
       )}
-    </div>
-  );
-}
-
-function Meter({ label, share, text }: { label: string; share: number; text: string }) {
-  return (
-    <div className="meter">
-      <span>{label}</span>
-      <span className="muted">{text}</span>
-      <div className="bar">
-        <span style={{ width: `${Math.min(100, Math.max(0, share * 100))}%` }} />
-      </div>
     </div>
   );
 }

@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api, size, upload, type Attachment } from '../api';
+import { Button } from './controls';
+import { CloseIcon, PaperclipIcon } from './icons';
 
 /** The attachments of a project or a conversation: sent straight to storage, read by the model. */
 export function Attachments({ owner, onChanged, compact = false }: { owner: { projectId?: string; conversationId?: string }; onChanged: () => Promise<void>; compact?: boolean }) {
@@ -47,26 +49,31 @@ export function Attachments({ owner, onChanged, compact = false }: { owner: { pr
   };
 
   return (
-    <div className={`attachments ${compact ? 'compact' : ''}`}>
+    <>
       {!compact && <h3>{t('attachment.plural')}</h3>}
-      <ul>
+      <div className="attachments">
         {attachments.map((a) => (
-          <li key={a.id} className="chip">
-            <button className="link" onClick={() => void download(a)} disabled={a.state !== 'ready'}>
+          <span key={a.id} className="chip attachment-chip">
+            <button className="link-button" onClick={() => void download(a)} disabled={a.state !== 'ready'}>
               {a.name}
-            </button>{' '}
-            <span className="muted small">{a.state === 'ready' ? size(a.size) : t('attachment.pending')}</span>{' '}
-            <button className="link small danger" aria-label={t('delete')} onClick={() => void remove(a)}>
-              ×
             </button>
-          </li>
+            <span className="muted">{a.state === 'ready' ? size(a.size) : t('attachment.pending')}</span>
+            <button className="attachment-remove" aria-label={t('delete')} title={t('delete')} onClick={() => void remove(a)}>
+              <CloseIcon width={12} height={12} />
+            </button>
+          </span>
         ))}
-      </ul>
+      </div>
       <input ref={input} type="file" multiple hidden onChange={(e) => void add(e.target.files)} />
-      <button className="link small" disabled={busy} onClick={() => input.current?.click()}>
-        {busy ? t('attachment.sending') : `+ ${t('attachment.add')}`}
-      </button>
-      {error && <p role="alert" className="small">{error}</p>}
-    </div>
+      <Button small disabled={busy} onClick={() => input.current?.click()}>
+        <PaperclipIcon width={14} height={14} />
+        {busy ? t('attachment.sending') : t('attachment.add')}
+      </Button>
+      {error && (
+        <p role="alert" className="form-error">
+          {error}
+        </p>
+      )}
+    </>
   );
 }

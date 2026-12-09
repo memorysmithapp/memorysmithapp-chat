@@ -3,8 +3,9 @@ import { useTranslation } from 'react-i18next';
 import { api, dollars, settingsOf, stream, type Conversation, type ConversationSettings, type StoredMessage } from '../api';
 import { apply, itemsOf, type Item } from '../transcript';
 import { Attachments } from './Attachments';
-import { BrandSymbol } from './BrandSymbol';
+import { BrandSymbol, Button } from './controls';
 import { defaultsOf, Gear, type GearTab, type LoggedEvent } from './Gear';
+import { AgentProfileIcon, ChevronDownIcon, GearIcon, PencilIcon, SendIcon, StopIcon, TrashIcon } from './icons';
 import { errorTextOf, ItemView } from './ItemView';
 import type { WorkspaceData } from './Workspace';
 
@@ -148,68 +149,66 @@ export function ConversationView({ id, data, send: initial }: { id: string | nul
     data.open({ kind: 'new' });
   };
 
-  if (id && !conversation) return <p className="centered muted">{t('loading')}</p>;
-  if (subscription.models.length === 0) return <p className="centered" role="alert">{t('conversation.noModels')}</p>;
+  if (id && !conversation) return <p className="status">{t('loading')}</p>;
+  if (subscription.models.length === 0)
+    return (
+      <p className="status" role="alert">
+        {t('conversation.noModels')}
+      </p>
+    );
 
   return (
     <div className="conversation">
-      <header className="conversation-header">
-        <div className="heading">
-          <h2>{conversation ? conversation.title : t('conversation.new')}</h2>
-          <div className="small muted row">
-            {conversation ? (
-              <>
-                <span>
-                  {t('conversation.messages', { count: conversation.messageCount })} · {dollars(conversation.costUsd)}
-                </span>
-                <button className="link small" onClick={() => void rename()}>
-                  {t('rename')}
-                </button>
-                <button className="link small danger" onClick={() => void remove()}>
-                  {t('delete')}
-                </button>
-              </>
-            ) : (
-              <span>{t('conversation.draft')}</span>
-            )}
-          </div>
+      <header className="conversation-bar">
+        <div className="conversation-heading">
+          <h1>{conversation ? conversation.title : t('conversation.new')}</h1>
+          <span className="conversation-meta">
+            {conversation ? `${t('conversation.messages', { count: conversation.messageCount })} · ${dollars(conversation.costUsd)}` : t('conversation.draft')}
+          </span>
         </div>
-        <button className="icon" aria-label={t('gear.open')} title={t('gear.open')} onClick={() => setGear('notebooks')}>
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <circle cx="12" cy="12" r="3" />
-            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
-          </svg>
+        {conversation && (
+          <>
+            <Button variant="bar" onClick={() => void rename()}>
+              <PencilIcon width={15} height={15} />
+              <span className="action-word">{t('rename')}</span>
+            </Button>
+            <Button variant="danger-bar" onClick={() => void remove()}>
+              <TrashIcon width={15} height={15} />
+              <span className="action-word">{t('delete')}</span>
+            </Button>
+          </>
+        )}
+        <button className="icon-button" aria-label={t('gear.open')} title={t('gear.open')} aria-expanded={gear !== null} onClick={() => setGear('notebooks')}>
+          <GearIcon width={18} height={18} />
         </button>
       </header>
       <div className="transcript">
         {items.length === 0 && !running && (
           <div className="empty">
             <BrandSymbol />
-            <h3>{t('conversation.emptyTitle')}</h3>
-            <p className="muted">{settings.notebook || settings.readNotebooks.length > 0 ? t('conversation.emptyWithNotebooks') : t('conversation.emptyHint')}</p>
-            <button className="link" onClick={() => setGear('notebooks')}>
-              {t('conversation.chooseNotebooks')}
-            </button>
+            <h2>{t('conversation.emptyTitle')}</h2>
+            <p>{settings.notebook || settings.readNotebooks.length > 0 ? t('conversation.emptyWithNotebooks') : t('conversation.emptyHint')}</p>
+            <Button onClick={() => setGear('notebooks')}>{t('conversation.chooseNotebooks')}</Button>
           </div>
         )}
         {items.map((item, index) => (
           <ItemView key={index} item={item} />
         ))}
-        {running && <p className="muted small">{t('conversation.working')}</p>}
+        {running && <p className="working">{t('conversation.working')}</p>}
         <div ref={bottom} />
       </div>
       <div className="composer-wrap">
         {error && (
-          <p role="alert" className="notice error small">
+          <p role="alert" className="callout is-stop">
             {error}
           </p>
         )}
         <div className="composer">
-          {conversation && <Attachments owner={{ conversationId: conversation.id }} onChanged={data.refresh} compact />}
           <textarea
             rows={2}
             value={text}
             placeholder={t('conversation.placeholder')}
+            aria-label={t('conversation.firstMessage')}
             onChange={(e) => setText(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === 'Enter' && !e.shiftKey) {
@@ -218,21 +217,25 @@ export function ConversationView({ id, data, send: initial }: { id: string | nul
               }
             }}
           />
-          <div className="row">
-            <div className="row">
-              <button className="agent-chip" title={t('conversation.agentChipHint')} onClick={() => setGear('agent')}>
-                {agent ? agent.name : (model?.name ?? settings.model)}
-              </button>
-              <span className="muted small">{t('conversation.balance', { amount: dollars(balance) })}</span>
-            </div>
+          <div className="composer-foot">
+            {conversation && <Attachments owner={{ conversationId: conversation.id }} onChanged={data.refresh} compact />}
+            <Button small title={t('conversation.agentChipHint')} onClick={() => setGear('agent')}>
+              <AgentProfileIcon width={14} height={14} />
+              {agent ? agent.name : (model?.name ?? settings.model)}
+              <ChevronDownIcon width={12} height={12} />
+            </Button>
+            <span className="composer-balance">{t('conversation.balance', { amount: dollars(balance) })}</span>
+            <span className="spacer" />
             {running ? (
-              <button className="danger" onClick={() => void stop()}>
+              <Button variant="danger" onClick={() => void stop()}>
+                <StopIcon width={14} height={14} />
                 {t('conversation.stop')}
-              </button>
+              </Button>
             ) : (
-              <button className="primary" disabled={!text.trim()} onClick={() => void send(text)}>
+              <Button variant="primary" disabled={!text.trim()} onClick={() => void send(text)}>
+                <SendIcon width={15} height={15} />
                 {t('conversation.send')}
-              </button>
+              </Button>
             )}
           </div>
         </div>

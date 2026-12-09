@@ -139,7 +139,8 @@
   "search": {
     "label": "Search the conversations",
     "placeholder": "Search the conversations…",
-    "none": "No conversation matches."
+    "none": "No conversation matches.",
+    "clear": "Clear the search"
   },
   "groups": {
     "today": "Today",
@@ -164,7 +165,8 @@
       "system": "System"
     },
     "language": "Language",
-    "profile": "Your MemorySmith profile"
+    "profile": "Your MemorySmith profile",
+    "version": "MemorySmith Chat {{version}} · {{commit}}"
   },
   "gear": {
     "open": "Conversation settings",
@@ -287,5 +289,17 @@
   "eventsTab": {
     "none": "No event yet: they appear as a run streams.",
     "explain": "The events of the runs streamed since this page opened."
+  },
+  "nav": {
+    "label": "Chat menu",
+    "conversations": "Conversations",
+    "agents": "Agents",
+    "usage": "Usage"
+  },
+  "environment": {
+    "production": "Production",
+    "staging": "Staging",
+    "development": "Development",
+    "disposable": "What is written in this environment is disposable."
   }
 }

@@ -12,6 +12,8 @@ import {
   type NotebookEntry,
   type StreamEvent,
 } from '../api';
+import { Button, Segmented } from './controls';
+import { CloseIcon, SearchIcon } from './icons';
 import type { WorkspaceData } from './Workspace';
 
 export type GearTab = 'notebooks' | 'agent' | 'context' | 'calls' | 'settings' | 'events';
@@ -80,24 +82,24 @@ export function Gear(props: GearProps) {
   const shared = { ...props, change, notebooks, nameOf };
 
   return (
-    <div className="scrim" onMouseDown={(e) => e.target === e.currentTarget && props.onClose()}>
-      <div className="dialog" role="dialog" aria-modal="true" aria-labelledby="gear-title">
-        <header>
+    <div className="modal-scrim" onMouseDown={(e) => e.target === e.currentTarget && props.onClose()}>
+      <div className="modal" role="dialog" aria-modal="true" aria-labelledby="gear-title">
+        <header className="modal-head">
           <h2 id="gear-title">{t('gear.title', { title: props.conversation?.title ?? t('conversation.new') })}</h2>
-          <button className="icon" aria-label={t('gear.close')} onClick={props.onClose}>
-            ×
+          <button className="icon-button is-bare" aria-label={t('gear.close')} title={t('gear.close')} onClick={props.onClose}>
+            <CloseIcon width={18} height={18} />
           </button>
         </header>
         <div className="tabs" role="tablist">
           {TABS.map((tab) => (
-            <button key={tab} role="tab" aria-selected={props.tab === tab} onClick={() => props.onTab(tab)}>
+            <button key={tab} role="tab" className={`tab${props.tab === tab ? ' is-selected' : ''}`} aria-selected={props.tab === tab} onClick={() => props.onTab(tab)}>
               {t(`gear.tabs.${tab}`)}
             </button>
           ))}
         </div>
-        <div className="body">
+        <div className="modal-body">
           {error && (
-            <p role="alert" className="notice error small">
+            <p role="alert" className="callout is-stop">
               {error}
             </p>
           )}
@@ -166,19 +168,17 @@ function NotebooksTab({ settings, change, notebooks, nameOf, data, error }: TabP
     <>
       <div className="box">
         <h3>{t('notebooks.title')}</h3>
-        <p className="muted small" style={{ margin: 0 }}>
-          {t('notebooks.explain')}
-        </p>
+        <p className="box-intro">{t('notebooks.explain')}</p>
         <dl className="facts">
           <dt>{t('notebooks.main')}</dt>
           <dd>{settings.notebook ? nameOf(settings.notebook) : t('none')}</dd>
           <dt>{t('notebooks.auxiliary')}</dt>
           <dd>{settings.readNotebooks.length ? settings.readNotebooks.map(nameOf).join(', ') : t('none')}</dd>
         </dl>
-        {fixed && <p className="small muted">{t('notebooks.fixedByAgent', { name: agent!.name })}</p>}
+        {fixed && <p className="box-intro">{t('notebooks.fixedByAgent', { name: agent!.name })}</p>}
         {settings.notebook && profiles.length > 0 && !fixed && (
-          <label className="row small">
-            {t('profile')}
+          <label className="field" style={{ maxWidth: 360 }}>
+            <span className="field-label">{t('profile')}</span>
             <select value={settings.profile ?? ''} onChange={(e) => void change({ profile: e.target.value || null })}>
               <option value="">{t('notebooks.anyProfile')}</option>
               {profiles.map((p) => (
@@ -190,16 +190,19 @@ function NotebooksTab({ settings, change, notebooks, nameOf, data, error }: TabP
           </label>
         )}
       </div>
-      <div className="row">
-        <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t('notebooks.search')} aria-label={t('notebooks.search')} />
+      <div className="toolbar">
+        <div className="search-box">
+          <SearchIcon className="search-box-icon" width={16} height={16} />
+          <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t('notebooks.search')} aria-label={t('notebooks.search')} />
+        </div>
         {tags.length > 0 && (
           <>
-            <span className="muted small">{t('notebooks.filterByTag')}</span>
+            <span className="toolbar-caption">{t('notebooks.filterByTag')}</span>
             <div className="chips">
               {tags.map((tag) => (
                 <button
                   key={tag}
-                  className="tag-chip"
+                  className="filter-chip"
                   aria-pressed={filters.includes(tag)}
                   onClick={() => setFilters(filters.includes(tag) ? filters.filter((f) => f !== tag) : [...filters, tag])}
                 >
@@ -207,15 +210,14 @@ function NotebooksTab({ settings, change, notebooks, nameOf, data, error }: TabP
                 </button>
               ))}
             </div>
-            <div className="segmented" role="group" aria-label={t('notebooks.match')}>
-              {(['all', 'any'] as const).map((m) => (
-                <button key={m} aria-pressed={match === m} onClick={() => setMatch(m)}>
-                  {t(`notebooks.matchOf.${m}`)}
-                </button>
-              ))}
-            </div>
+            <Segmented
+              label={t('notebooks.match')}
+              value={match}
+              onChange={setMatch}
+              options={(['all', 'any'] as const).map((m) => ({ value: m, label: t(`notebooks.matchOf.${m}`) }))}
+            />
             {filters.length > 0 && (
-              <button className="link small" onClick={() => setFilters([])}>
+              <button className="link-button small" onClick={() => setFilters([])}>
                 {t('notebooks.clear')}
               </button>
             )}
@@ -223,46 +225,48 @@ function NotebooksTab({ settings, change, notebooks, nameOf, data, error }: TabP
         )}
       </div>
       {notebooks === null && <p className="muted">{t('loading')}</p>}
-      {error && <p className="notice error small">{error}</p>}
+      {error && <p className="callout is-stop">{error}</p>}
       {notebooks !== null && shown.length === 0 && !error && <p className="muted">{t('notebooks.none')}</p>}
-      <div className="cards">
+      <div className="notebook-grid">
         {shown.map((notebook) => {
           const role = roleOf(notebook.id);
           return (
-            <article key={notebook.id} className="card notebook-card" data-role={role}>
-              <h3>{notebook.name}</h3>
-              {notebook.description && <p className="description">{notebook.description}</p>}
-              {(notebook.tags.length > 0 || notebook.personalTags.length > 0) && (
-                <div className="chips">
-                  {notebook.tags.map((tag) => (
-                    <span key={tag} className="tag-chip">
-                      {tag}
-                    </span>
-                  ))}
-                  {notebook.personalTags.map((tag) => (
-                    <span key={tag} className="tag-chip personal" title={t('notebooks.personalTag')}>
-                      {tag}
-                    </span>
-                  ))}
-                </div>
-              )}
-              <div className="row small muted">
-                <span>{t('notebooks.notes', { count: notebook.noteCount })}</span>
-                {notebook.ownership === 'shared' && <span>· {t(`notebooks.access.${notebook.access}`)}</span>}
+            <article key={notebook.id} className="notebook-card" data-role={role}>
+              <div className="notebook-card-text">
+                <h3>{notebook.name}</h3>
+                {notebook.description && <p>{notebook.description}</p>}
+                {(notebook.tags.length > 0 || notebook.personalTags.length > 0) && (
+                  <div className="chips">
+                    {notebook.tags.map((tag) => (
+                      <span key={tag} className="chip">
+                        {tag}
+                      </span>
+                    ))}
+                    {notebook.personalTags.map((tag) => (
+                      <span key={tag} className="chip is-personal" title={t('notebooks.personalTag')}>
+                        {tag}
+                      </span>
+                    ))}
+                  </div>
+                )}
               </div>
-              <div className="segmented" role="group" aria-label={notebook.name}>
-                {(['main', 'read', 'none'] as const).map((r) => (
-                  <button
-                    key={r}
-                    aria-pressed={role === r}
-                    disabled={fixed || (r === 'main' && !notebook.writable)}
-                    title={r === 'main' && !notebook.writable ? t('notebooks.readerOnly') : undefined}
-                    onClick={() => setRole(notebook.id, r)}
-                  >
-                    {t(`notebooks.roles.${r}`)}
-                  </button>
-                ))}
-              </div>
+              <footer>
+                <span className="notebook-card-meta">
+                  {t('notebooks.notes', { count: notebook.noteCount })}
+                  {notebook.ownership === 'shared' && ` · ${t(`notebooks.access.${notebook.access}`)}`}
+                </span>
+                <Segmented
+                  label={notebook.name}
+                  value={role}
+                  onChange={(r) => setRole(notebook.id, r)}
+                  options={(['main', 'read', 'none'] as const).map((r) => ({
+                    value: r,
+                    label: t(`notebooks.roles.${r}`),
+                    disabled: fixed || (r === 'main' && !notebook.writable),
+                    ...(r === 'main' && !notebook.writable ? { title: t('notebooks.readerOnly') } : {}),
+                  }))}
+                />
+              </footer>
             </article>
           );
         })}
@@ -273,16 +277,13 @@ function NotebooksTab({ settings, change, notebooks, nameOf, data, error }: TabP
 
 // ---- Agent and models ------------------------------------------------------------------
 
-const PROVIDERS: Record<string, { color: string; mark: string }> = {
-  Amazon: { color: '#ff9900', mark: 'Am' },
-  Anthropic: { color: '#d97757', mark: 'An' },
-  OpenAI: { color: '#10a37f', mark: 'O' },
-};
+/** Who makes a model is a fact, so its mark wears no colour of its own. */
+const PROVIDERS: Record<string, string> = { Amazon: 'Am', Anthropic: 'An', OpenAI: 'Oa' };
 
 function ProviderMark({ provider }: { provider: string }) {
   return (
-    <span className="provider" title={provider} style={{ background: PROVIDERS[provider]?.color ?? '#545d73' }}>
-      {PROVIDERS[provider]?.mark ?? provider.slice(0, 2)}
+    <span className="provider" title={provider}>
+      {PROVIDERS[provider] ?? provider.slice(0, 2)}
     </span>
   );
 }
@@ -295,26 +296,22 @@ function ModelRow({ model, picked, onPick, role }: { model: CatalogEntry; picked
     <div className="model-row">
       <ProviderMark provider={model.provider} />
       <div>
-        <div className="row">
+        <div className="model-row-head">
           {onPick ? (
-            <label className="row strong">
+            <label className="check">
               <input type="radio" checked={picked} onChange={onPick} />
               {model.name}
             </label>
           ) : (
-            <span className="strong">{model.name}</span>
+            <span>{model.name}</span>
           )}
-          {role && <span className="badge accent">{role}</span>}
-          {model.documents && <span className="badge">{t('models.documents')}</span>}
-          {model.images && <span className="badge">{t('models.images')}</span>}
+          {role && <span className="state-chip">{role}</span>}
+          {model.documents && <span className="chip">{t('models.documents')}</span>}
+          {model.images && <span className="chip">{t('models.images')}</span>}
         </div>
-        <div className="small muted">{t(useForKey(model.id), { defaultValue: '' })}</div>
+        <div className="model-row-use">{t(useForKey(model.id), { defaultValue: '' })}</div>
       </div>
-      {model.price && (
-        <div className="small muted" style={{ textAlign: 'right' }}>
-          {t('models.price', { input: model.price.input.toFixed(2), output: model.price.output.toFixed(2) })}
-        </div>
-      )}
+      {model.price ? <div className="model-row-price">{t('models.price', { input: model.price.input.toFixed(2), output: model.price.output.toFixed(2) })}</div> : <span />}
     </div>
   );
 }
@@ -342,10 +339,9 @@ function AgentTab({ settings, change, data, onClose }: TabProps) {
     <>
       <div className="box">
         <h3>{t('agentTab.title')}</h3>
-        <p className="muted small" style={{ margin: 0 }}>
-          {t('agentTab.explain')}
-        </p>
-        <label className="row">
+        <p className="box-intro">{t('agentTab.explain')}</p>
+        <div className="toolbar">
+          <label className="field" style={{ flex: '0 1 360px' }}>
           <select value={settings.agentId ?? ''} onChange={(e) => void change({ agentId: e.target.value || null })} aria-label={t('agentTab.title')}>
             <option value="">{t('agentTab.none')}</option>
             {data.agents.map((a) => (
@@ -354,8 +350,9 @@ function AgentTab({ settings, change, data, onClose }: TabProps) {
               </option>
             ))}
           </select>
+          </label>
           <button
-            className="link small"
+            className="link-button small"
             onClick={() => {
               onClose();
               data.open({ kind: 'agents' });
@@ -363,9 +360,9 @@ function AgentTab({ settings, change, data, onClose }: TabProps) {
           >
             {t('agentTab.manage')}
           </button>
-        </label>
+        </div>
         {agent && (
-          <dl className="facts small">
+          <dl className="facts">
             {agent.description && (
               <>
                 <dt>{t('agent.description')}</dt>
@@ -398,22 +395,20 @@ function AgentTab({ settings, change, data, onClose }: TabProps) {
           </dl>
         )}
         <h3>{agent ? t('agentTab.rootModel') : t('agentTab.model')}</h3>
-        <div>
+        <div className="model-list">
           {allowed.map((m) => (
             <ModelRow key={m.id} model={m} picked={settings.model === m.id} onPick={() => void change({ model: m.id })} />
           ))}
         </div>
-        <div className="row">
-          <button onClick={keep}>{t('agentTab.keep')}</button>
-          {kept && <span className="small muted">{t('saved')}</span>}
+        <div className="card-actions">
+          <Button onClick={keep}>{t('agentTab.keep')}</Button>
+          {kept && <span className="state-chip" data-state="ready">{t('saved')}</span>}
         </div>
       </div>
       <div className="box">
         <h3>{t('agentTab.granted', { count: models.length })}</h3>
-        <p className="muted small" style={{ margin: 0 }}>
-          {t('agentTab.grantedExplain')}
-        </p>
-        <div>
+        <p className="box-intro">{t('agentTab.grantedExplain')}</p>
+        <div className="model-list">
           {models.map((m) => {
             const role = roleOf(m.id);
             return <ModelRow key={m.id} model={m} {...(role ? { role } : {})} />;
@@ -445,7 +440,7 @@ function ContextTab({ conversation, settings, nameOf }: TabProps) {
   }, [conversation, key]);
 
   if (!conversation) return <p className="muted">{t('contextTab.draft')}</p>;
-  if (error) return <p className="notice error small">{error}</p>;
+  if (error) return <p className="callout is-stop">{error}</p>;
   if (!sections) return <p className="muted">{t('contextTab.reading')}</p>;
 
   const total = sections.reduce((sum, s) => sum + s.text.length, 0);
@@ -459,27 +454,27 @@ function ContextTab({ conversation, settings, nameOf }: TabProps) {
 
   return (
     <>
-      <p className="small muted" style={{ margin: 0 }}>
+      <p className="box-intro">
         {t('contextTab.summary', { count: sections.length, characters: total.toLocaleString(), tokens: tokensOf(total).toLocaleString() })}
       </p>
       <div className="split">
-        <div className="list">
+        <div className="pick-list">
           {groups.map((group) => (
             <div key={group.title}>
-              <h4>{group.title}</h4>
+              <p className="sidebar-caption">{group.title}</p>
               {group.items.map(({ section, index }) => (
-                <button key={index} aria-current={index === picked} onClick={() => setPicked(index)}>
-                  <span>{section.part ? t(`contextTab.parts.${section.part}`) : section.title}</span>
-                  <span className="small muted">{t('contextTab.size', { characters: section.text.length.toLocaleString(), tokens: tokensOf(section.text.length).toLocaleString() })}</span>
+                <button key={index} className={`nav-row is-tall${index === picked ? ' active' : ''}`} aria-current={index === picked} onClick={() => setPicked(index)}>
+                  <span className="nav-row-label">{section.part ? t(`contextTab.parts.${section.part}`) : section.title}</span>
+                  <span className="nav-row-meta">{t('contextTab.size', { characters: section.text.length.toLocaleString(), tokens: tokensOf(section.text.length).toLocaleString() })}</span>
                 </button>
               ))}
             </div>
           ))}
         </div>
         {current && (
-          <div>
-            <h3 style={{ fontSize: 15 }}>{current.title}</h3>
-            <pre style={{ maxHeight: 'none' }}>{current.text}</pre>
+          <div className="detail">
+            <h3>{current.title}</h3>
+            <pre>{current.text}</pre>
           </div>
         )}
       </div>
@@ -510,27 +505,25 @@ function CallsTab({ conversation, events }: TabProps) {
 
   return (
     <>
-      <p className="small muted" style={{ margin: 0 }}>
-        {t('callsTab.summary', { count: calls.length, cost: dollars(total) })}
-      </p>
+      <p className="box-intro">{t('callsTab.summary', { count: calls.length, cost: dollars(total) })}</p>
       <div className="split">
-        <div className="list">
+        <div className="pick-list" style={{ gap: 0 }}>
           {calls.map((c, i) => (
-            <button key={c.id} aria-current={i === index} onClick={() => setPicked(i)}>
-              <span>
+            <button key={c.id} className={`nav-row is-tall${i === index ? ' active' : ''}`} aria-current={i === index} onClick={() => setPicked(i)}>
+              <span className="nav-row-label">
                 #{i + 1} {c.model}
               </span>
-              <span className="small muted">
+              <span className="nav-row-meta">
                 {c.depth > 0 ? t('callsTab.subagent', { name: c.agent ?? '' }) : (c.agent ?? t('callsTab.conversation'))} · {c.inputTokens.toLocaleString()} → {c.outputTokens.toLocaleString()} ·{' '}
                 {dollars(c.costUsd)}
               </span>
             </button>
           ))}
         </div>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <div className="detail">
           <div className="box">
             <h3>{t('callsTab.sent')}</h3>
-            <dl className="facts small">
+            <dl className="facts">
               <dt>{t('model')}</dt>
               <dd>{call.model}</dd>
               <dt>{t('callsTab.at')}</dt>
@@ -540,7 +533,7 @@ function CallsTab({ conversation, events }: TabProps) {
                   <dt>{t('callsTab.system')}</dt>
                   <dd>
                     {t('contextTab.size', { characters: d.systemCharacters.toLocaleString(), tokens: tokensOf(d.systemCharacters).toLocaleString() })}
-                    <div className="muted">{d.sections.join(' · ')}</div>
+                    <div className="muted small">{d.sections.join(' · ')}</div>
                   </dd>
                   <dt>{t('callsTab.messages')}</dt>
                   <dd>{d.messages}</dd>
@@ -560,7 +553,7 @@ function CallsTab({ conversation, events }: TabProps) {
           </div>
           <div className="box">
             <h3>{t('callsTab.back')}</h3>
-            <dl className="facts small">
+            <dl className="facts">
               {d && (
                 <>
                   <dt>stopReason</dt>
@@ -631,42 +624,47 @@ function BedrockTab({ settings, change }: TabProps) {
   return (
     <div className="box">
       <h3>{t('bedrock.title')}</h3>
-      <p className="muted small" style={{ margin: 0 }}>
-        {t('bedrock.explain')}
-      </p>
-      <div className="form">
-        <label>
-          temperature
+      <p className="box-intro">{t('bedrock.explain')}</p>
+      <div className="form-grid">
+        <label className="field">
+          <span className="field-label">temperature</span>
           <input type="number" min={0} max={1} step={0.1} value={temperature} onChange={(e) => setTemperature(e.target.value)} placeholder={t('bedrock.modelDefault')} />
-          <span className="small muted">{t('bedrock.temperature')}</span>
+          <span className="field-hint">{t('bedrock.temperature')}</span>
         </label>
-        <label>
-          topP
+        <label className="field">
+          <span className="field-label">topP</span>
           <input type="number" min={0} max={1} step={0.05} value={topP} onChange={(e) => setTopP(e.target.value)} placeholder={t('bedrock.modelDefault')} />
-          <span className="small muted">{t('bedrock.topP')}</span>
+          <span className="field-hint">{t('bedrock.topP')}</span>
         </label>
-        <label>
-          maxTokens
+        <label className="field">
+          <span className="field-label">maxTokens</span>
           <input type="number" min={1} step={1} value={maxTokens} onChange={(e) => setMaxTokens(e.target.value)} placeholder={t('bedrock.byQuota')} />
-          <span className="small muted">{t('bedrock.maxTokens')}</span>
+          <span className="field-hint">{t('bedrock.maxTokens')}</span>
         </label>
-        <label>
-          stopSequences
+        <label className="field">
+          <span className="field-label">stopSequences</span>
           <textarea rows={3} value={stops} onChange={(e) => setStops(e.target.value)} />
-          <span className="small muted">{t('bedrock.stopSequences')}</span>
+          <span className="field-hint">{t('bedrock.stopSequences')}</span>
         </label>
       </div>
-      <dl className="facts small">
+      <dl className="facts">
         <dt>guardrailConfig</dt>
         <dd>
-          <span className="badge ok">{t('bedrock.mandatory')}</span> {t('bedrock.guardrail')}
+          <span className="state-chip" data-state="ready">
+            {t('bedrock.mandatory')}
+          </span>{' '}
+          {t('bedrock.guardrail')}
         </dd>
       </dl>
-      <div className="row">
-        <button className="primary" onClick={() => void save()}>
+      <div className="card-actions">
+        <Button variant="primary" onClick={() => void save()}>
           {t('save')}
-        </button>
-        {saved && <span className="small muted">{t('saved')}</span>}
+        </Button>
+        {saved && (
+          <span className="state-chip" data-state="ready">
+            {t('saved')}
+          </span>
+        )}
       </div>
     </div>
   );
@@ -679,15 +677,17 @@ function EventsTab({ events }: { events: readonly LoggedEvent[] }) {
   if (events.length === 0) return <p className="muted">{t('eventsTab.none')}</p>;
   return (
     <div>
-      <p className="small muted">{t('eventsTab.explain')}</p>
+      <p className="box-intro" style={{ marginBottom: 10 }}>
+        {t('eventsTab.explain')}
+      </p>
       {events.map((e, i) => (
         <div key={i} className="event">
           <span className="muted">{e.at.toLocaleTimeString()}</span>
-          <span className="strong">
+          <strong>
             {e.event}
             {e.data['delegation'] ? ' ↳' : ''}
-          </span>
-          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{JSON.stringify(e.data).slice(0, 300)}</span>
+          </strong>
+          <span className="event-data">{JSON.stringify(e.data).slice(0, 300)}</span>
         </div>
       ))}
     </div>

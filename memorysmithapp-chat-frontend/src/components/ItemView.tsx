@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { dollars } from '../api';
 import type { Item } from '../transcript';
+import { ChevronRightIcon } from './icons';
 
 const ERROR_CODES = new Set([
   'throttled',
@@ -27,20 +28,20 @@ export function ItemView({ item }: { item: Item }) {
     return (
       <div className="message assistant">
         {item.text}
-        {item.model && <span className="model small muted">{item.model}</span>}
+        {item.model && <span className="message-model">{item.model}</span>}
       </div>
     );
   }
   if (item.kind === 'guardrail') {
     return (
-      <div className="notice guardrail" role="status">
+      <div className="callout is-warn" role="status">
         <strong>{t('guardrail.title')}</strong> {item.text}
       </div>
     );
   }
   if (item.kind === 'error') {
     return (
-      <div className="notice error" role="alert">
+      <div className="callout is-stop" role="alert">
         {errorTextOf(t, item.code, item.message)}
       </div>
     );
@@ -49,26 +50,29 @@ export function ItemView({ item }: { item: Item }) {
   return (
     <details className={`tool ${item.result?.isError ? 'failed' : ''}`}>
       <summary>
-        {delegation ? t('tool.delegation', { agent: delegation.agent, model: delegation.model }) : t('tool.call', { name: item.name })}
-        {delegation?.costUsd !== undefined && <span className="muted small"> · {dollars(delegation.costUsd)}</span>}
-        {!item.result && <span className="muted small"> · {t('tool.running')}</span>}
-        {item.result?.isError && <span className="small"> · {t('tool.error')}</span>}
+        <ChevronRightIcon width={12} height={12} />
+        <strong>{delegation ? t('tool.delegation', { agent: delegation.agent, model: delegation.model }) : t('tool.call', { name: item.name })}</strong>
+        {delegation?.costUsd !== undefined && <span>· {dollars(delegation.costUsd)}</span>}
+        {!item.result && <span>· {t('tool.running')}</span>}
+        {item.result?.isError && <span className="state-chip" data-state="attention">{t('tool.error')}</span>}
       </summary>
-      <h4>{t('tool.arguments')}</h4>
-      <pre>{JSON.stringify(item.input, null, 2)}</pre>
-      {delegation && delegation.items.length > 0 && (
-        <div className="delegation">
-          {delegation.items.map((inner, index) => (
-            <ItemView key={index} item={inner} />
-          ))}
-        </div>
-      )}
-      {item.result && (
-        <>
-          <h4>{t('tool.result')}</h4>
-          <pre>{item.result.text}</pre>
-        </>
-      )}
+      <div className="tool-body">
+        <h4>{t('tool.arguments')}</h4>
+        <pre>{JSON.stringify(item.input, null, 2)}</pre>
+        {delegation && delegation.items.length > 0 && (
+          <div className="delegation">
+            {delegation.items.map((inner, index) => (
+              <ItemView key={index} item={inner} />
+            ))}
+          </div>
+        )}
+        {item.result && (
+          <>
+            <h4>{t('tool.result')}</h4>
+            <pre>{item.result.text}</pre>
+          </>
+        )}
+      </div>
     </details>
   );
 }

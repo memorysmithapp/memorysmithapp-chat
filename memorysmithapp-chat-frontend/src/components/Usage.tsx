@@ -16,51 +16,67 @@ export function Usage({ data }: { data: WorkspaceData }) {
   const titleOf = (id: string) => data.conversations.find((c) => c.id === id)?.title ?? t('usage.deleted');
 
   return (
-    <div className="panel">
-      <h2>{t('usage.title')}</h2>
-      <label>
-        {t('usage.monthLabel')} <input type="month" value={month} onChange={(e) => setMonth(e.target.value)} />
-      </label>
+    <div className="page">
+      <div className="page-heading">
+        <h1>{t('usage.title')}</h1>
+        <label className="field" style={{ width: 200 }}>
+          <span className="field-label">{t('usage.monthLabel')}</span>
+          <input type="month" value={month} onChange={(e) => setMonth(e.target.value)} />
+        </label>
+      </div>
       {report && (
         <>
-          <p>{t('usage.summary', { used: dollars(report.total.costUsd), quota: dollars(report.quotaUsd), renews: report.renewsOn })}</p>
-          <p className="muted small">{t('usage.estimate')}</p>
-          <table>
-            <thead>
-              <tr>
-                <th>{t('model')}</th>
-                <th>{t('usage.calls')}</th>
-                <th>{t('usage.input')}</th>
-                <th>{t('usage.output')}</th>
-                <th>{t('usage.cost')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {Object.entries(report.byModel).map(([model, totals]) => (
-                <tr key={model}>
-                  <td>{model}</td>
-                  <td>{totals.calls}</td>
-                  <td>{totals.inputTokens.toLocaleString()}</td>
-                  <td>{totals.outputTokens.toLocaleString()}</td>
-                  <td>{dollars(totals.costUsd)}</td>
+          <p className="page-intro">
+            {t('usage.summary', { used: dollars(report.total.costUsd), quota: dollars(report.quotaUsd), renews: report.renewsOn })} {t('usage.estimate')}
+          </p>
+          <div className="card">
+            <h2>{t('model')}</h2>
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>{t('model')}</th>
+                  <th className="is-number">{t('usage.calls')}</th>
+                  <th className="is-number">{t('usage.input')}</th>
+                  <th className="is-number">{t('usage.output')}</th>
+                  <th className="is-number">{t('usage.cost')}</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-          <h3>{t('conversation.plural')}</h3>
-          <table>
-            <tbody>
-              {Object.entries(report.byConversation)
-                .sort((a, b) => b[1].costUsd - a[1].costUsd)
-                .map(([id, totals]) => (
-                  <tr key={id}>
-                    <td>{titleOf(id)}</td>
-                    <td>{totals.calls}</td>
-                    <td>{dollars(totals.costUsd)}</td>
+              </thead>
+              <tbody>
+                {Object.entries(report.byModel).map(([model, totals]) => (
+                  <tr key={model}>
+                    <td>{model}</td>
+                    <td className="is-number">{totals.calls}</td>
+                    <td className="is-number">{totals.inputTokens.toLocaleString()}</td>
+                    <td className="is-number">{totals.outputTokens.toLocaleString()}</td>
+                    <td className="is-number">{dollars(totals.costUsd)}</td>
                   </tr>
                 ))}
-            </tbody>
-          </table>
+              </tbody>
+            </table>
+          </div>
+          <div className="card">
+            <h2>{t('conversation.plural')}</h2>
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>{t('conversation.plural')}</th>
+                  <th className="is-number">{t('usage.calls')}</th>
+                  <th className="is-number">{t('usage.cost')}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {Object.entries(report.byConversation)
+                  .sort((a, b) => b[1].costUsd - a[1].costUsd)
+                  .map(([id, totals]) => (
+                    <tr key={id}>
+                      <td>{titleOf(id)}</td>
+                      <td className="is-number">{totals.calls}</td>
+                      <td className="is-number">{dollars(totals.costUsd)}</td>
+                    </tr>
+                  ))}
+              </tbody>
+            </table>
+          </div>
         </>
       )}
     </div>

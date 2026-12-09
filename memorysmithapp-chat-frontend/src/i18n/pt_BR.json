@@ -139,7 +139,8 @@
   "search": {
     "label": "Buscar nas conversas",
     "placeholder": "Buscar nas conversas…",
-    "none": "Nenhuma conversa corresponde."
+    "none": "Nenhuma conversa corresponde.",
+    "clear": "Limpar a busca"
   },
   "groups": {
     "today": "Hoje",
@@ -164,7 +165,8 @@
       "system": "Sistema"
     },
     "language": "Idioma",
-    "profile": "Seu perfil no MemorySmith"
+    "profile": "Seu perfil no MemorySmith",
+    "version": "MemorySmith Chat {{version}} · {{commit}}"
   },
   "gear": {
     "open": "Configurações da conversa",
@@ -287,5 +289,17 @@
   "eventsTab": {
     "none": "Nenhum evento ainda: eles aparecem enquanto uma execução transmite.",
     "explain": "Os eventos das execuções transmitidos desde que esta página abriu."
+  },
+  "nav": {
+    "label": "Menu do chat",
+    "conversations": "Conversas",
+    "agents": "Agentes",
+    "usage": "Uso"
+  },
+  "environment": {
+    "production": "Produção",
+    "staging": "Staging",
+    "development": "Desenvolvimento",
+    "disposable": "O que é escrito neste ambiente é descartável."
   }
 }

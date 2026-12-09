@@ -5,8 +5,9 @@ import { groupsOf } from '../conversations';
 import type { RuntimeConfig } from '../runtime-config';
 import { AccountMenu } from './AccountMenu';
 import { Agents } from './Agents';
+import { BrandMark, Button } from './controls';
 import { ConversationView } from './ConversationView';
-import { BrandSymbol } from './BrandSymbol';
+import { AgentProfileIcon, CloseIcon, DashboardIcon, MessageIcon, PlusIcon, SearchIcon } from './icons';
 import { Usage } from './Usage';
 
 export type View = { kind: 'new' } | { kind: 'conversation'; id: string; send?: string } | { kind: 'agents' } | { kind: 'usage' };
@@ -21,9 +22,13 @@ export interface WorkspaceData {
   readonly open: (view: View) => void;
 }
 
-/** The page once the person is admitted: the header, the conversations on the left, and the one open in the middle. */
+/**
+ * The page once the person is admitted, in MemorySmith's frame: the header in
+ * two rows — the brand, the search and the person's menu; then the menu of the
+ * product — and the page under it.
+ */
 export function Workspace({ me, config, onSignOut, onChanged }: { me: Me; config: RuntimeConfig; onSignOut: () => void; onChanged: () => Promise<void> }) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const [projects, setProjects] = useState<Project[]>([]);
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [agents, setAgents] = useState<Agent[]>([]);
@@ -62,60 +67,103 @@ export function Workspace({ me, config, onSignOut, onChanged }: { me: Me; config
   }, [refresh, onChanged]);
 
   const data: WorkspaceData = { me, config, projects, conversations, agents, refresh: refreshAll, open: setView };
-  const time = (at: string) => new Date(at).toLocaleTimeString(i18n.language.replace('_', '-'), { hour: '2-digit', minute: '2-digit' });
-  const day = (at: string) => new Date(at).toLocaleDateString(i18n.language.replace('_', '-'), { day: 'numeric', month: 'short' });
+  const inConversations = view.kind === 'new' || view.kind === 'conversation';
   const groups = groupsOf(conversations, query, new Date());
+  const menu = [
+    { key: 'conversations', label: t('nav.conversations'), Icon: MessageIcon, active: inConversations, go: () => setView({ kind: 'new' }) },
+    { key: 'agents', label: t('nav.agents'), Icon: AgentProfileIcon, active: view.kind === 'agents', go: () => setView({ kind: 'agents' }) },
+    { key: 'usage', label: t('nav.usage'), Icon: DashboardIcon, active: view.kind === 'usage', go: () => setView({ kind: 'usage' }) },
+  ];
 
   return (
-    <div className="shell">
-      <header className="topbar">
-        <button className="brand" onClick={() => setView({ kind: 'new' })} aria-label={t('title')}>
-          <BrandSymbol />
-          <span>
-            MemorySmith<span className="app">.app</span>
-          </span>
-          <span className="tag">{t('chatTag')}</span>
-        </button>
-        <div className="search">
-          <input ref={search} type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t('search.placeholder')} aria-label={t('search.label')} />
-          {!query && <kbd>Ctrl K</kbd>}
+    <div className="app-shell">
+      <header className="app-header">
+        <div className="header-start">
+          <button className="brand" onClick={() => setView({ kind: 'new' })} aria-label={t('title')}>
+            <BrandMark />
+          </button>
+          <span className="header-divider" aria-hidden="true" />
+          <span className="product-name">{t('chatTag')}</span>
         </div>
-        <AccountMenu data={data} onSignOut={onSignOut} />
+        <div className="global-search" role="search">
+          <div className="search-box">
+            <SearchIcon className="search-box-icon" width={16} height={16} />
+            <input
+              ref={search}
+              type="search"
+              value={query}
+              onChange={(e) => {
+                setQuery(e.target.value);
+                if (!inConversations) setView({ kind: 'new' });
+              }}
+              placeholder={t('search.placeholder')}
+              aria-label={t('search.label')}
+            />
+            {query ? (
+              <button className="search-box-clear" aria-label={t('search.clear')} onClick={() => setQuery('')}>
+                <CloseIcon width={14} height={14} />
+              </button>
+            ) : (
+              <kbd className="search-box-key">Ctrl K</kbd>
+            )}
+          </div>
+        </div>
+        <div className="header-controls">
+          <AccountMenu data={data} onSignOut={onSignOut} />
+        </div>
       </header>
-      <aside className="sidebar">
-        <button className="primary" onClick={() => setView({ kind: 'new' })}>
-          + {t('conversation.new')}
-        </button>
-        <nav aria-label={t('conversation.plural')}>
-          {groups.length === 0 && <p className="muted small">{query ? t('search.none') : t('conversation.none')}</p>}
-          {groups.map(({ group, items }) => (
-            <section key={group}>
-              <h2>{t(`groups.${group}`)}</h2>
-              <ul>
-                {items.map((conversation) => (
-                  <li key={conversation.id}>
-                    <button
-                      className="conv"
-                      aria-current={view.kind === 'conversation' && view.id === conversation.id}
-                      onClick={() => setView({ kind: 'conversation', id: conversation.id })}
-                      title={conversation.title}
-                    >
-                      <span className="title">{conversation.title}</span>
-                      <span className="meta">{group === 'today' || group === 'yesterday' ? time(conversation.updatedAt) : day(conversation.updatedAt)}</span>
-                      <span className="meta" style={{ gridColumn: 2 }}>
-                        {dollars(conversation.costUsd)}
-                      </span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </section>
+      <div className="app-menu-row">
+        <nav className="top-menu" aria-label={t('nav.label')}>
+          {menu.map(({ key, label, Icon, active, go }) => (
+            <button key={key} className={`top-menu-item${active ? ' active' : ''}`} aria-current={active ? 'page' : undefined} onClick={go}>
+              <Icon width={16} height={16} />
+              {label}
+            </button>
           ))}
         </nav>
-      </aside>
-      <main className="main">
-        {view.kind === 'new' && <ConversationView key="new" id={null} data={data} />}
-        {view.kind === 'conversation' && <ConversationView key={view.id} id={view.id} data={data} send={view.send} />}
+      </div>
+      <main className="app-main">
+        {inConversations && (
+          <div className="chat-layout">
+            <aside className="chat-sidebar">
+              <div className="sidebar-scroll">
+                <Button wide onClick={() => setView({ kind: 'new' })}>
+                  <PlusIcon width={16} height={16} />
+                  {t('conversation.new')}
+                </Button>
+                <nav aria-label={t('conversation.plural')}>
+                  {groups.length === 0 && <p className="sidebar-empty">{query ? t('search.none') : t('conversation.none')}</p>}
+                  {groups.map(({ group, items }) => (
+                    <section key={group} style={{ marginBottom: 14 }}>
+                      <p className="sidebar-caption">{t(`groups.${group}`)}</p>
+                      <ul className="nav-list">
+                        {items.map((conversation) => {
+                          const active = view.kind === 'conversation' && view.id === conversation.id;
+                          return (
+                            <li key={conversation.id}>
+                              <button
+                                className={`nav-row${active ? ' active' : ''}`}
+                                aria-current={active ? 'page' : undefined}
+                                onClick={() => setView({ kind: 'conversation', id: conversation.id })}
+                                title={conversation.title}
+                              >
+                                <MessageIcon width={15} height={15} />
+                                <span className="nav-row-label">{conversation.title}</span>
+                                <span className="nav-row-meta">{dollars(conversation.costUsd)}</span>
+                              </button>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    </section>
+                  ))}
+                </nav>
+              </div>
+            </aside>
+            {view.kind === 'new' && <ConversationView key="new" id={null} data={data} />}
+            {view.kind === 'conversation' && <ConversationView key={view.id} id={view.id} data={data} send={view.send} />}
+          </div>
+        )}
         {view.kind === 'agents' && <Agents data={data} />}
         {view.kind === 'usage' && <Usage data={data} />}
       </main>
