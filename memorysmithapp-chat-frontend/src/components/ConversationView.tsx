@@ -17,7 +17,9 @@ import type { WorkspaceData } from './Workspace';
 export function ConversationView({ id, data, send: initial }: { id: string | null; data: WorkspaceData; send?: string | undefined }) {
   const { t } = useTranslation();
   const [conversation, setConversation] = useState<Conversation | null>(null);
-  const [draft, setDraft] = useState<ConversationSettings>(() => defaultsOf(data));
+  // A new conversation's settings: the defaults, which may still be loading, and what its gear changed over them.
+  const [draftPatch, setDraftPatch] = useState<Partial<ConversationSettings>>({});
+  const draft: ConversationSettings = { ...defaultsOf(data), ...draftPatch };
   const [items, setItems] = useState<Item[]>([]);
   const [text, setText] = useState('');
   const [running, setRunning] = useState<{ runId: string | null; controller: AbortController } | null>(null);
@@ -44,13 +46,13 @@ export function ConversationView({ id, data, send: initial }: { id: string | nul
 
   const settings = conversation ? settingsOf(conversation) : draft;
   const subscription = data.me.subscription!;
-  const team = settings.teamId ? data.teams.find((x) => x.id === settings.teamId) : undefined;
+  const team = settings.team;
   const model = subscription.models.find((m) => m.id === settings.model);
   const balance = Math.max(0, subscription.usage.quotaUsd - subscription.usage.costUsd);
 
   const changeSettings = async (patch: Partial<ConversationSettings>) => {
     if (!conversation) {
-      setDraft((current) => ({ ...current, ...patch }));
+      setDraftPatch((current) => ({ ...current, ...patch }));
       return;
     }
     const body = await api<{ conversation: Conversation }>(`/api/conversations/${conversation.id}`, 'PUT', patch);
@@ -221,7 +223,7 @@ export function ConversationView({ id, data, send: initial }: { id: string | nul
             {conversation && <Attachments owner={{ conversationId: conversation.id }} onChanged={data.refresh} compact />}
             <Button small title={t('conversation.agentChipHint')} onClick={() => setGear('agent')}>
               <AgentProfileIcon width={14} height={14} />
-              {[settings.profile, model?.name ?? settings.model, team?.name].filter(Boolean).join(' · ')}
+              {team ? t('conversation.teamChip', { lead: model?.name ?? settings.model, count: team.executors.length }) : [settings.profile, model?.name ?? settings.model].filter(Boolean).join(' · ')}
               <ChevronDownIcon width={12} height={12} />
             </Button>
             <span className="composer-balance">{t('conversation.balance', { amount: dollars(balance) })}</span>

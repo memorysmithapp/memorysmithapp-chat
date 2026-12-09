@@ -1925,6 +1925,11 @@ dl.facts dd {
   font-size: var(--text-2xs);
   color: var(--text-soft);
 }
+/* A segmented control above the combos keeps its own width. */
+.with-summary > div > .segmented {
+  align-self: flex-start;
+}
+
 .split {
   display: grid;
   grid-template-columns: 300px minmax(0, 1fr);

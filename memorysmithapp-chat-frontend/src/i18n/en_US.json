@@ -48,7 +48,9 @@
     "emptyWithNotebooks": "The assistant works in the notebooks chosen in the gear.",
     "chooseNotebooks": "Choose notebooks",
     "agentChipHint": "Who answers, and on which model: change it behind the gear",
-    "balance": "Month's balance: {{amount}}"
+    "balance": "Month's balance: {{amount}}",
+    "teamChip_one": "Team · {{lead}} leads, {{count}} executor",
+    "teamChip_other": "Team · {{lead}} leads, {{count}} executors"
   },
   "project": {
     "plural": "Projects",
@@ -151,7 +153,9 @@
       "calls": "Calls",
       "settings": "Bedrock settings",
       "events": "Events"
-    }
+    },
+    "defaultsTitle": "Settings · new conversations",
+    "defaultsIntro": "What every new conversation starts with. Changing it here changes no conversation that exists: for one of them, use its gear."
   },
   "notebooks": {
     "explain": "The assistant reads and writes in the main notebook, and only reads the auxiliary ones. The guidance, folders, note templates and agent profiles of all of them go into the context of every run.",
@@ -189,21 +193,21 @@
     "modelHint": "The model the agent runs on in this conversation.",
     "searchModels": "Search models",
     "modelsFoot": "Prices per million tokens, input and output. The owner of MemorySmith Chat sets which models each subscription grants.",
-    "team": "Team",
-    "teamHint": "Optional: the models this agent may delegate parts of the task to, and the limits. It changes neither the agent, the model nor the notebooks.",
-    "searchTeams": "Search teams",
-    "noTeams": "You have no teams yet: build one on the page Teams.",
-    "editTeam": "Edit the team",
-    "editTeamHint": "Changes in every conversation that uses it.",
-    "keep": "Use these settings in new conversations",
     "inThisConversation": "In this conversation",
-    "delegatesTo": "Delegates to",
     "limit": "Limit",
     "writesIn": "Writes in",
-    "noTeam": "No team",
-    "noTeamDetail": "The agent does everything itself, without delegating.",
-    "teamsFoot": "Teams are built on the page Teams.",
-    "manageTeams": "Build teams"
+    "whoAnswers": "Who answers",
+    "modes": {
+      "agent": "Agent",
+      "team": "Team"
+    },
+    "lead": "Lead",
+    "leadHint": "The model that talks with you and coordinates: it chooses whom to delegate each part to, and as which profile. It has no profile of its own.",
+    "executors": "Executors",
+    "executorsHint": "The models that take the tasks. The lead sees what each does well and what it costs. Up to {{limit}}.",
+    "addExecutor": "Add an executor...",
+    "executorsFoot": "The lead is also given the profiles of the conversation's notebooks, and chooses one for each task.",
+    "inNewConversations": "In new conversations"
   },
   "models": {
     "documents": "Documents",
@@ -266,9 +270,9 @@
   },
   "nav": {
     "label": "Chat menu",
-    "conversations": "Conversations",
+    "conversations": "Chat",
     "usage": "Usage",
-    "teams": "Teams"
+    "settings": "Settings"
   },
   "environment": {
     "production": "Production",
@@ -277,15 +281,9 @@
     "disposable": "What is written in this environment is disposable."
   },
   "team": {
-    "plural": "Teams",
-    "one": "Team",
-    "new": "New team",
-    "name": "Name",
-    "explain": "A team is the models a conversation's agent may delegate parts of a task to, and the limits the chat enforces within your subscription. It has no notebook and no profile: those are the conversation's, and each delegation works as its agent, on the model chosen, seeing only the task.",
-    "upTo": "up to {{budget}}",
     "perConversation": "{{budget}} per conversation",
-    "noDelegation": "Your subscription allows no delegation, so no teams.",
-    "limits": "Limits",
+    "noDelegation": "Your subscription allows no delegation, so no team.",
+    "limits": "Limits of the team",
     "budget": "Budget per conversation",
     "noBudget": "no budget beyond the quota",
     "delegationBudget": "Delegation budget",
@@ -293,18 +291,7 @@
     "maxConcurrent": "At once (at most {{max}})",
     "tools": "MemorySmith tools",
     "toolsHint": "Names separated by commas; empty for all",
-    "toolCount_one": "{{count}} tool",
-    "toolCount_other": "{{count}} tools",
-    "allTools": "every tool",
-    "delegationSummary": "up to {{depth}} level(s), {{concurrent}} at once, {{budget}} per answer",
-    "deleteConfirm": "Delete the team {{name}}? The conversations that use it stop delegating until you pick another.",
-    "delegationBudgetHint": "What the delegations of one answer spend together.",
-    "modelsLabel": "Models",
-    "modelsHint": "The models the agent delegates to. Up to {{limit}}.",
-    "addModel": "Add a model...",
-    "delegatesTo": "Delegates to {{models}}",
-    "models_one": "{{count}} model",
-    "models_other": "{{count}} models"
+    "delegationBudgetHint": "What the delegations of one answer spend together."
   },
   "combo": {
     "add": "Add…",

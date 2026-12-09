@@ -1,23 +1,24 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { api, dollars, type Conversation, type Me, type Project, type Team } from '../api';
+import { api, dollars, type Conversation, type ConversationSettings, type Me, type Project } from '../api';
 import { groupsOf } from '../conversations';
 import type { RuntimeConfig } from '../runtime-config';
 import { AccountMenu } from './AccountMenu';
-import { Teams } from './Teams';
 import { BrandMark, Button } from './controls';
 import { ConversationView } from './ConversationView';
-import { AgentProfileIcon, CloseIcon, DashboardIcon, MessageIcon, PlusIcon, SearchIcon } from './icons';
+import { Gear, type GearTab } from './Gear';
+import { CloseIcon, DashboardIcon, GearIcon, MessageIcon, PlusIcon, SearchIcon } from './icons';
 import { Usage } from './Usage';
 
-export type View = { kind: 'new' } | { kind: 'conversation'; id: string; send?: string } | { kind: 'teams'; edit?: string } | { kind: 'usage' };
+export type View = { kind: 'new' } | { kind: 'conversation'; id: string; send?: string } | { kind: 'usage' };
 
 export interface WorkspaceData {
   readonly me: Me;
   readonly config: RuntimeConfig;
   readonly projects: Project[];
   readonly conversations: Conversation[];
-  readonly teams: Team[];
+  /** What every new conversation starts with, kept in the account: the page Settings (RN-CHAT-006). */
+  readonly defaults: ConversationSettings;
   readonly refresh: () => Promise<void>;
   readonly open: (view: View) => void;
 }
@@ -31,20 +32,21 @@ export function Workspace({ me, config, onSignOut, onChanged }: { me: Me; config
   const { t } = useTranslation();
   const [projects, setProjects] = useState<Project[]>([]);
   const [conversations, setConversations] = useState<Conversation[]>([]);
-  const [teams, setTeams] = useState<Team[]>([]);
+  const [defaults, setDefaults] = useState<ConversationSettings>({ team: null, model: me.subscription?.models[0]?.id ?? '', notebook: null, profile: null, readNotebooks: [], inference: null });
+  const [settingsTab, setSettingsTab] = useState<GearTab | null>(null);
   const [view, setView] = useState<View>({ kind: 'new' });
   const [query, setQuery] = useState('');
   const search = useRef<HTMLInputElement>(null);
 
   const refresh = useCallback(async () => {
-    const [p, c, a] = await Promise.all([
+    const [p, c, d] = await Promise.all([
       api<{ projects: Project[] }>('/api/projects'),
       api<{ conversations: Conversation[] }>('/api/conversations'),
-      api<{ teams: Team[] }>('/api/teams'),
+      api<{ defaults: ConversationSettings }>('/api/defaults'),
     ]);
     setProjects(p.projects);
     setConversations(c.conversations);
-    setTeams(a.teams);
+    setDefaults(d.defaults);
   }, []);
 
   useEffect(() => {
@@ -66,13 +68,13 @@ export function Workspace({ me, config, onSignOut, onChanged }: { me: Me; config
     await Promise.all([refresh(), onChanged()]);
   }, [refresh, onChanged]);
 
-  const data: WorkspaceData = { me, config, projects, conversations, teams, refresh: refreshAll, open: setView };
+  const data: WorkspaceData = { me, config, projects, conversations, defaults, refresh: refreshAll, open: setView };
   const inConversations = view.kind === 'new' || view.kind === 'conversation';
   const groups = groupsOf(conversations, query, new Date());
   const menu = [
-    { key: 'conversations', label: t('nav.conversations'), Icon: MessageIcon, active: inConversations, go: () => setView({ kind: 'new' }) },
-    { key: 'teams', label: t('nav.teams'), Icon: AgentProfileIcon, active: view.kind === 'teams', go: () => setView({ kind: 'teams' }) },
-    { key: 'usage', label: t('nav.usage'), Icon: DashboardIcon, active: view.kind === 'usage', go: () => setView({ kind: 'usage' }) },
+    { key: 'conversations', label: t('nav.conversations'), Icon: MessageIcon, active: inConversations && !settingsTab, go: () => setView({ kind: 'new' }) },
+    { key: 'settings', label: t('nav.settings'), Icon: GearIcon, active: settingsTab !== null, go: () => setSettingsTab('agent') },
+    { key: 'usage', label: t('nav.usage'), Icon: DashboardIcon, active: view.kind === 'usage' && !settingsTab, go: () => setView({ kind: 'usage' }) },
   ];
 
   return (
@@ -164,9 +166,24 @@ export function Workspace({ me, config, onSignOut, onChanged }: { me: Me; config
             {view.kind === 'conversation' && <ConversationView key={view.id} id={view.id} data={data} send={view.send} />}
           </div>
         )}
-        {view.kind === 'teams' && <Teams key={view.edit ?? ''} data={data} {...(view.edit ? { edit: view.edit } : {})} />}
         {view.kind === 'usage' && <Usage data={data} />}
       </main>
+      {settingsTab && (
+        <Gear
+          scope="defaults"
+          tab={settingsTab}
+          onTab={setSettingsTab}
+          conversation={null}
+          settings={defaults}
+          onChange={async (patch) => {
+            const { defaults: saved } = await api<{ defaults: ConversationSettings }>('/api/defaults', 'PUT', patch);
+            setDefaults(saved);
+          }}
+          data={data}
+          events={[]}
+          onClose={() => setSettingsTab(null)}
+        />
+      )}
     </div>
   );
 }

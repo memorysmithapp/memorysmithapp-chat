@@ -26,6 +26,8 @@ export interface CatalogModel {
   readonly id: string;
   readonly name: string;
   readonly provider: string;
+  /** What it does well, as a team's lead reads it to choose an executor (RN-DEL-001). */
+  readonly strengths: string;
   /** What the application inference profile copies: a system inference profile or a foundation model. */
   readonly source: { readonly kind: 'inference-profile' | 'foundation-model'; readonly id: string };
   /** The foundation model behind it, and the regions a geographic profile routes it to. */
@@ -49,6 +51,7 @@ export const CATALOG: readonly CatalogModel[] = [
     id: 'amazon.nova-micro',
     name: 'Amazon Nova Micro',
     provider: 'Amazon',
+    strengths: 'Text only, the cheapest: short answers, classification, extraction.',
     source: profile('amazon.nova-micro-v1:0'),
     foundationModel: 'amazon.nova-micro-v1:0',
     regions: US,
@@ -62,6 +65,7 @@ export const CATALOG: readonly CatalogModel[] = [
     id: 'amazon.nova-lite',
     name: 'Amazon Nova Lite',
     provider: 'Amazon',
+    strengths: 'Cheap and fast, reads documents and images: summaries and simple tasks.',
     source: profile('amazon.nova-lite-v1:0'),
     foundationModel: 'amazon.nova-lite-v1:0',
     regions: US,
@@ -75,6 +79,7 @@ export const CATALOG: readonly CatalogModel[] = [
     id: 'amazon.nova-pro',
     name: 'Amazon Nova Pro',
     provider: 'Amazon',
+    strengths: 'Balanced: longer tasks over documents and images.',
     source: profile('amazon.nova-pro-v1:0'),
     foundationModel: 'amazon.nova-pro-v1:0',
     regions: US,
@@ -88,6 +93,7 @@ export const CATALOG: readonly CatalogModel[] = [
     id: 'amazon.nova-2-lite',
     name: 'Amazon Nova 2 Lite',
     provider: 'Amazon',
+    strengths: 'Reasoning at a low price: multi-step tasks with tools.',
     source: profile('amazon.nova-2-lite-v1:0'),
     foundationModel: 'amazon.nova-2-lite-v1:0',
     regions: US,
@@ -101,6 +107,7 @@ export const CATALOG: readonly CatalogModel[] = [
     id: 'openai.gpt-oss-120b',
     name: 'gpt-oss-120b',
     provider: 'OpenAI',
+    strengths: 'Open-weight reasoning model, text only: analysis and code at a low price.',
     source: { kind: 'foundation-model', id: 'openai.gpt-oss-120b-1:0' },
     foundationModel: 'openai.gpt-oss-120b-1:0',
     regions: ['us-east-1'],
@@ -114,6 +121,7 @@ export const CATALOG: readonly CatalogModel[] = [
     id: 'anthropic.claude-haiku-4-5',
     name: 'Claude Haiku 4.5',
     provider: 'Anthropic',
+    strengths: 'Fast and capable: executing subtasks, tool use, drafts.',
     source: profile('anthropic.claude-haiku-4-5-20251001-v1:0'),
     foundationModel: 'anthropic.claude-haiku-4-5-20251001-v1:0',
     regions: US,
@@ -127,6 +135,7 @@ export const CATALOG: readonly CatalogModel[] = [
     id: 'anthropic.claude-sonnet-5-5',
     name: 'Claude Sonnet 5.5',
     provider: 'Anthropic',
+    strengths: 'Strong all-rounder: writing, code and agentic work; a good executor.',
     source: profile('anthropic.claude-sonnet-5-5'),
     foundationModel: 'anthropic.claude-sonnet-5-5',
     regions: US,
@@ -140,6 +149,7 @@ export const CATALOG: readonly CatalogModel[] = [
     id: 'anthropic.claude-opus-5-5',
     name: 'Claude Opus 5.5',
     provider: 'Anthropic',
+    strengths: 'The most capable: planning, review and hard problems; a good orchestrator.',
     source: profile('anthropic.claude-opus-5-5'),
     foundationModel: 'anthropic.claude-opus-5-5',
     regions: US,

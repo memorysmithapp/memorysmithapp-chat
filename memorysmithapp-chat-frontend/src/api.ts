@@ -131,7 +131,7 @@ export interface Conversation {
   readonly id: string;
   readonly title: string;
   readonly projectId: string | null;
-  readonly teamId?: string | null;
+  readonly team?: Team | null;
   readonly notebook: string | null;
   readonly readNotebooks?: readonly string[];
   readonly inference?: Inference | null;
@@ -150,9 +150,9 @@ export interface Inference {
   readonly stopSequences: readonly string[];
 }
 
-/** What a conversation's settings change: who answers it (one agent or a team), its model, notebooks and Bedrock settings. */
+/** What a conversation's settings change, and the defaults a new one starts with: its agent or team, model, notebooks and Bedrock settings. */
 export interface ConversationSettings {
-  readonly teamId: string | null;
+  readonly team: Team | null;
   readonly model: string;
   readonly notebook: string | null;
   readonly profile: string | null;
@@ -161,7 +161,7 @@ export interface ConversationSettings {
 }
 
 export const settingsOf = (c: Conversation): ConversationSettings => ({
-  teamId: c.teamId ?? null,
+  team: c.team ?? null,
   model: c.model,
   notebook: c.notebook,
   profile: c.profile,
@@ -235,11 +235,9 @@ export interface Attachment {
   readonly state: 'pending' | 'ready';
 }
 
-/** A team: the models a conversation's agent may delegate to, and the limits the chat enforces. */
+/** A team: the conversation's model leads, with no profile, and delegates to the executors, within the limits the chat enforces. */
 export interface Team {
-  readonly id: string;
-  readonly name: string;
-  readonly models: readonly string[];
+  readonly executors: readonly string[];
   readonly tools: readonly string[] | null;
   readonly budgetUsd: number | null;
   readonly delegation: { readonly maxDepth: number; readonly maxConcurrent: number; readonly budgetUsd: number };

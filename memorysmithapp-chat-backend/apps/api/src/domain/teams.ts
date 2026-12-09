@@ -1,20 +1,21 @@
 /**
- * Teams and the delegations inside them (ADR-016).
+ * The team of a conversation, and the delegations inside it (ADR-018).
  *
- * A conversation is answered by its agent: the agent profile of its main
- * notebook, or the default assistant, on the model it chose, with the notebooks
- * it chose. A team is independent of all three: it names the models that
- * agent may delegate parts of a task to, and the limits the chat enforces on
- * the conversation and its delegations, within what the subscription allows
- * (RN-AGT-001, RN-AGT-002): the MemorySmith tools it may call, a budget per
- * conversation, and the depth, concurrency and budget of the delegations. A
- * delegation works as the conversation's agent, on another model.
+ * A conversation is answered by an agent, a model with optionally a profile of
+ * its main notebook, or by a team: a lead, the conversation's model with no
+ * profile, and executors, each a model of the subscription. The lead is told
+ * what each executor does well and what it costs, and the profiles of the
+ * conversation's notebooks; it delegates a task to an executor, as one of those
+ * profiles when it chooses one. The team carries the limits the chat enforces,
+ * within what the subscription allows (RN-AGT-001, RN-AGT-002): the MemorySmith
+ * tools, a budget per conversation, and the depth, concurrency and budget of
+ * the delegations.
  */
 
 import type { Subscription } from './subscription.js';
 
 export interface DelegationLimits {
-  /** How deep the delegations of a conversation may go, counted from its agent. */
+  /** How deep the delegations of a conversation may go, counted from the lead. */
   readonly maxDepth: number;
   /** How many delegations one turn of a model may start at once. */
   readonly maxConcurrent: number;
@@ -23,25 +24,18 @@ export interface DelegationLimits {
 }
 
 export interface Team {
-  readonly id: string;
-  readonly name: string;
   /** The models a task may be delegated to, by their catalog ids, each once. */
-  readonly models: readonly string[];
+  readonly executors: readonly string[];
   /** The MemorySmith tools the conversation may call, by name; null for every tool the server serves. */
   readonly tools: readonly string[] | null;
-  /** What one conversation under it may spend, in US$; null for no budget beyond the quota. */
+  /** What one conversation may spend, in US$; null for no budget beyond the quota. */
   readonly budgetUsd: number | null;
   readonly delegation: DelegationLimits;
-  readonly createdAt: string;
-  readonly updatedAt: string;
 }
 
-export type TeamInput = Omit<Team, 'id' | 'createdAt' | 'updatedAt'>;
-
-const NAME = /^[\p{L}\p{N} ._()-]{1,64}$/u;
 const TOOL = /^[A-Za-z0-9_-]{1,64}$/;
-/** The most models a team delegates to. */
-export const MAX_MODELS = 8;
+/** The most executors a team has. */
+export const MAX_EXECUTORS = 8;
 
 const isNumber = (value: unknown, min: number, max: number): value is number =>
   typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max;
@@ -52,24 +46,21 @@ const recordOf = (value: unknown): Record<string, unknown> => (typeof value === 
  * Reads a team from what the person sent, and checks it against the
  * subscription: a team can narrow the subscription, never widen it (RN-AGT-002).
  */
-export function teamInputOf(raw: unknown, subscription: Subscription): { ok: true; input: TeamInput } | { ok: false; errors: string[] } {
+export function teamOf(raw: unknown, subscription: Subscription): { ok: true; team: Team } | { ok: false; errors: string[] } {
   const errors: string[] = [];
   const body = recordOf(raw);
 
-  const name = typeof body['name'] === 'string' ? body['name'].trim() : '';
-  if (!NAME.test(name)) errors.push('The name has 1 to 64 letters, digits, spaces or . _ ( ) -.');
-
-  const rawModels = Array.isArray(body['models']) ? body['models'] : [];
-  const models: string[] = [];
-  if (rawModels.length === 0) errors.push('A team delegates to at least one model.');
-  if (rawModels.length > MAX_MODELS) errors.push(`A team delegates to at most ${MAX_MODELS} models.`);
-  for (const model of rawModels.slice(0, MAX_MODELS)) {
+  const rawExecutors = Array.isArray(body['executors']) ? body['executors'] : [];
+  const executors: string[] = [];
+  if (rawExecutors.length === 0) errors.push('A team has at least one executor.');
+  if (rawExecutors.length > MAX_EXECUTORS) errors.push(`A team has at most ${MAX_EXECUTORS} executors.`);
+  for (const model of rawExecutors.slice(0, MAX_EXECUTORS)) {
     if (typeof model !== 'string' || !subscription.models.includes(model)) {
       errors.push(`Your subscription does not allow the model ${typeof model === 'string' && model ? model : 'none'}.`);
-    } else if (models.includes(model)) {
-      errors.push(`The model ${model} is in the team once.`);
+    } else if (executors.includes(model)) {
+      errors.push(`The model ${model} is an executor once.`);
     } else {
-      models.push(model);
+      executors.push(model);
     }
   }
 
@@ -109,17 +100,17 @@ export function teamInputOf(raw: unknown, subscription: Subscription): { ok: tru
 
   if (errors.length > 0) return { ok: false, errors };
   const delegation = { maxDepth: d['maxDepth'] as number, maxConcurrent: d['maxConcurrent'] as number, budgetUsd: d['budgetUsd'] as number };
-  return { ok: true, input: { name, models, tools, budgetUsd, delegation } };
+  return { ok: true, team: { executors, tools, budgetUsd, delegation } };
 }
 
-/** Whether a tool of MemorySmith is one the team may call (RN-AGT-003). */
+/** Whether a tool of MemorySmith is one the team allows (RN-AGT-003). */
 export function toolAllowed(team: Team | null, tool: string): boolean {
   return team?.tools == null || team.tools.includes(tool);
 }
 
 export interface DelegationRequest {
   readonly team: Team | null;
-  /** The depth of the level delegating: 0 for the conversation's agent. */
+  /** The depth of the level delegating: 0 for the lead. */
   readonly depth: number;
   readonly targetModel: string;
   readonly subscription: Subscription;
@@ -131,7 +122,7 @@ export interface DelegationRequest {
 
 export type DelegationDecision = { readonly ok: true; readonly model: string } | { readonly ok: false; readonly reason: string };
 
-/** Whether a delegation may run, and on which model (RN-DEL-001 to RN-DEL-004). */
+/** Whether a delegation may run, and on which executor (RN-DEL-001 to RN-DEL-004). */
 export function delegationOf(request: DelegationRequest): DelegationDecision {
   const { team, depth, subscription } = request;
   if (!team) return { ok: false, reason: 'This conversation has no team to delegate to.' };
@@ -139,8 +130,8 @@ export function delegationOf(request: DelegationRequest): DelegationDecision {
   if (depth + 1 > Math.min(limits.maxDepth, subscription.subagents.maxDepth)) {
     return { ok: false, reason: `Delegation may go ${limits.maxDepth} level(s) deep, and this one would go deeper.` };
   }
-  if (!team.models.includes(request.targetModel)) {
-    return { ok: false, reason: `The team does not delegate to "${request.targetModel}". Allowed: ${team.models.join(', ')}.` };
+  if (!team.executors.includes(request.targetModel)) {
+    return { ok: false, reason: `"${request.targetModel}" is not an executor of the team. Executors: ${team.executors.join(', ')}.` };
   }
   if (request.ordinal > Math.min(limits.maxConcurrent, subscription.subagents.maxConcurrent)) {
     return { ok: false, reason: `At most ${limits.maxConcurrent} delegation(s) may start in one turn.` };

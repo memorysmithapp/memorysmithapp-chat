@@ -7,6 +7,7 @@ import { answer, eventsOf, FakeMcp, ScriptedModel, subscriptionOf, toolUse, usag
 type Body = Record<string, Record<string, unknown>>;
 
 const LIMITS = { maxDepth: 1, maxConcurrent: 2, budgetUsd: 1 };
+const TEAM = { executors: ['amazon.nova-micro'], tools: null, budgetUsd: null, delegation: LIMITS };
 
 async function conversationIn(w: Awaited<ReturnType<typeof world>>, json: Record<string, unknown> = {}) {
   const body = (await (await w.as('/api/conversations', { method: 'POST', json })).json()) as Body;
@@ -384,19 +385,17 @@ describe("a conversation's settings for Bedrock and its calls (RN-CHAT-005)", ()
     expect(model.calls[0]!.topP).toBeUndefined();
   });
 
-  it('changes the model and the team, each on its own, within the subscription', async () => {
+  it('changes the model, and puts a team on the conversation, whose lead has no profile', async () => {
     const w = await world();
     const id = await conversationIn(w, { notebook: 'nb1', profile: 'Editor' });
     const put = (json: unknown) => w.as(`/api/conversations/${id}`, { method: 'PUT', json });
     expect((await put({ model: 'anthropic.claude-opus-5-5' })).status).toBe(403);
     const changed = (await (await put({ model: 'amazon.nova-micro' })).json()) as Body;
     expect(changed['conversation']!['model']).toBe('amazon.nova-micro');
-    const { team } = (await (await w.as('/api/teams', { method: 'POST', json: { name: 'Lite', models: ['amazon.nova-lite'], delegation: LIMITS } })).json()) as Body;
-    const under = (await (await put({ teamId: team!['id'] })).json()) as Body;
-    // A team changes none of the conversation's own settings.
-    expect(under['conversation']).toMatchObject({ teamId: team!['id'], model: 'amazon.nova-micro', notebook: 'nb1', profile: 'Editor' });
-    const back = (await (await put({ teamId: null })).json()) as Body;
-    expect(back['conversation']).toMatchObject({ teamId: null, model: 'amazon.nova-micro' });
+    const under = (await (await put({ team: TEAM })).json()) as Body;
+    expect(under['conversation']).toMatchObject({ team: { executors: ['amazon.nova-micro'] }, model: 'amazon.nova-micro', notebook: 'nb1', profile: null });
+    const back = (await (await put({ team: null })).json()) as Body;
+    expect(back['conversation']).toMatchObject({ team: null, model: 'amazon.nova-micro' });
   });
 
   it('lists each call of the conversation with what was sent and what came back, without its text', async () => {
@@ -417,117 +416,131 @@ describe("a conversation's settings for Bedrock and its calls (RN-CHAT-005)", ()
   });
 });
 
+describe('the defaults of a new conversation (RN-CHAT-006)', () => {
+  it('keeps them in the account, starts a new conversation with them, and changes no conversation kept', async () => {
+    const w = await world();
+    const before = await conversationIn(w);
+    expect(((await (await w.as('/api/defaults')).json()) as Body)['defaults']).toMatchObject({ model: 'amazon.nova-lite', team: null });
+    const put = await w.as('/api/defaults', { method: 'PUT', json: { model: 'amazon.nova-micro', team: TEAM } });
+    expect(put.status).toBe(200);
+    expect((await w.as('/api/defaults', { method: 'PUT', json: { model: 'amazon.nova-pro' } })).status).toBe(403);
+    const created = (await (await w.as('/api/conversations', { method: 'POST', json: {} })).json()) as Body;
+    expect(created['conversation']).toMatchObject({ model: 'amazon.nova-micro', team: { executors: ['amazon.nova-micro'] } });
+    const kept = (await (await w.as(`/api/conversations/${before}`)).json()) as Body;
+    expect(kept['conversation']).toMatchObject({ model: 'amazon.nova-lite' });
+    expect(kept['conversation']!['team'] ?? null).toBeNull();
+  });
+});
+
 describe('teams (RN-AGT-001 to RN-AGT-004)', () => {
-  const teamOf = async (w: Awaited<ReturnType<typeof world>>, json: Record<string, unknown>) =>
-    ((await (await w.as('/api/teams', { method: 'POST', json: { delegation: LIMITS, ...json } })).json()) as Body)['team'] as Record<string, unknown>;
+  const put = (w: Awaited<ReturnType<typeof world>>, id: string, team: unknown) => w.as(`/api/conversations/${id}`, { method: 'PUT', json: { team } });
 
   it('refuses a team wider than the subscription', async () => {
     const w = await world();
-    const wide = await w.as('/api/teams', { method: 'POST', json: { name: 'Wide', models: ['amazon.nova-pro'], delegation: LIMITS } });
+    const id = await conversationIn(w);
+    const wide = await put(w, id, { ...TEAM, executors: ['amazon.nova-pro'] });
     expect(wide.status).toBe(400);
     expect(await wide.json()).toMatchObject({ message: expect.stringMatching(/does not allow the model amazon.nova-pro/) });
-    const deep = await w.as('/api/teams', { method: 'POST', json: { name: 'Deep', models: ['amazon.nova-micro'], delegation: { ...LIMITS, maxDepth: 9 } } });
-    expect(deep.status).toBe(400);
+    expect((await put(w, id, { ...TEAM, delegation: { ...LIMITS, maxDepth: 9 } })).status).toBe(400);
+    expect((await put(w, id, { ...TEAM, executors: ['amazon.nova-micro', 'amazon.nova-micro'] })).status).toBe(400);
+    expect((await put(w, id, { ...TEAM, executors: [] })).status).toBe(400);
     const none = await world({ subscriptions: [subscriptionOf({ subagents: { maxDepth: 0, maxConcurrent: 0 } })] });
-    expect((await none.as('/api/teams', { method: 'POST', json: { name: 'None', models: ['amazon.nova-micro'], delegation: LIMITS } })).status).toBe(400);
-  });
-
-  it('is models and limits only: no notebook, no profile, no description, each model once', async () => {
-    const w = await world();
-    const twice = await w.as('/api/teams', { method: 'POST', json: { name: 'Twice', models: ['amazon.nova-micro', 'amazon.nova-micro'], delegation: LIMITS } });
-    expect(twice.status).toBe(400);
-    expect((await w.as('/api/teams', { method: 'POST', json: { name: 'Empty', models: [], delegation: LIMITS } })).status).toBe(400);
-    const team = await teamOf(w, { name: 'Plain', description: 'ignored', lead: { profile: { notebook: 'nb1', name: 'X' } }, models: ['amazon.nova-micro'] });
-    expect(Object.keys(team).sort()).toEqual(['budgetUsd', 'createdAt', 'delegation', 'id', 'models', 'name', 'tools', 'updatedAt']);
-  });
-
-  it('leaves out a team kept before ADR-017, with a lead and members', async () => {
-    const w = await world();
-    const kept = await teamOf(w, { name: 'Now', models: ['amazon.nova-micro'] });
-    const [item] = [...w.tables.data.items.values()].filter((i) => i.sk === `TEAM#${kept['id']}`);
-    await w.tables.data.put({ ...item!, sk: 'TEAM#old', id: 'old', models: undefined, delegation: null, lead: { profile: null, model: 'amazon.nova-lite' }, members: [] });
-    const { teams } = (await (await w.as('/api/teams')).json()) as { teams: { id: string }[] };
-    expect(teams.map((x) => x.id)).toEqual([kept['id']]);
-    const id = await conversationIn(w);
-    expect((await w.as(`/api/conversations/${id}`, { method: 'PUT', json: { teamId: 'old' } })).status).toBe(404);
+    expect((await put(none, await conversationIn(none), TEAM)).status).toBe(400);
   });
 
   it('offers only the tools it allows, and refuses any other call', async () => {
     const mcp = new FakeMcp();
     const model = new ScriptedModel([toolUse('create_note', {}), answer('ok')]);
     const w = await world({ model, mcp });
-    const team = await teamOf(w, { name: 'Reader', models: ['amazon.nova-micro'], tools: ['whoami', 'get_notebook_context'] });
-    const { events } = await send(w, await conversationIn(w, { teamId: team['id'] }), 'Write');
+    const { events } = await send(w, await conversationIn(w, { team: { ...TEAM, tools: ['whoami', 'get_notebook_context'] } }), 'Write');
     expect(model.calls[0]!.tools.map((t) => t.toolSpec?.name)).toEqual(['whoami', 'get_notebook_context', DELEGATE_TOOL]);
     expect(mcp.calls.find((c) => c.name === 'create_note')).toBeUndefined();
-    expect(events.find((e) => e.event === 'tool_result')!.data).toMatchObject({ isError: true, text: expect.stringMatching(/team "Reader" does not allow the tool create_note/) });
-    expect(events.find((e) => e.event === 'context')!.data['sections']).toContainEqual(expect.objectContaining({ source: 'policy', title: 'The team Reader' }));
+    expect(events.find((e) => e.event === 'tool_result')!.data).toMatchObject({ isError: true, text: expect.stringMatching(/does not allow the tool create_note/) });
+    expect(events.find((e) => e.event === 'context')!.data['sections']).toContainEqual(expect.objectContaining({ source: 'policy', title: 'The team' }));
   });
 
-  it('leaves the conversation its own model, notebook and profile', async () => {
+  it('runs the lead on the conversation\'s model, with no profile, told each executor\'s strengths and price', async () => {
     const model = new ScriptedModel([answer('ok')]);
     const mcp = new FakeMcp();
     const w = await world({ model, mcp });
-    const team = await teamOf(w, { name: 'Lite', models: ['amazon.nova-lite'] });
-    const created = (await (await w.as('/api/conversations', { method: 'POST', json: { teamId: team['id'], model: 'amazon.nova-micro', notebook: 'nb1', profile: 'Editor' } })).json()) as Body;
-    expect(created['conversation']).toMatchObject({ model: 'amazon.nova-micro', notebook: 'nb1', profile: 'Editor' });
+    const created = (await (await w.as('/api/conversations', { method: 'POST', json: { team: TEAM, model: 'amazon.nova-lite', notebook: 'nb1', profile: 'Editor' } })).json()) as Body;
+    expect(created['conversation']).toMatchObject({ model: 'amazon.nova-lite', notebook: 'nb1', profile: null });
     await send(w, created['conversation']!['id'] as string, 'Hi');
-    expect(model.calls[0]!.modelId).toMatch(/micro$/);
-    expect(mcp.calls).toContainEqual({ name: 'get_agent_profile', args: { notebook: 'nb1', name: 'Editor' } });
+    expect(model.calls[0]!.modelId).toMatch(/lite$/);
+    expect(mcp.calls.find((c) => c.name === 'get_agent_profile')).toBeUndefined();
+    const system = 'text' in model.calls[0]!.system[0]! ? model.calls[0]!.system[0].text! : '';
+    expect(system).toMatch(/You lead a team/);
+    expect(system).toMatch(/amazon.nova-micro \(Amazon Nova Micro\): Text only, the cheapest.* US\$ 0.035 per million input tokens/);
   });
 
   it('stops the conversation at its budget, saying so', async () => {
     const model = new ScriptedModel([answer('ok', [1_000_000, 0]), answer('more')]);
     const w = await world({ model });
-    const team = await teamOf(w, { name: 'Thrifty', models: ['amazon.nova-micro'], budgetUsd: 0.05 });
-    const id = await conversationIn(w, { teamId: team['id'], model: 'amazon.nova-lite' });
+    const id = await conversationIn(w, { team: { ...TEAM, budgetUsd: 0.05 }, model: 'amazon.nova-lite' });
     await send(w, id, 'One');
     const { events } = await send(w, id, 'Two');
-    expect(events.find((e) => e.event === 'error')!.data).toMatchObject({ code: 'agent_budget', message: expect.stringMatching(/team "Thrifty" gives it/) });
+    expect(events.find((e) => e.event === 'error')!.data).toMatchObject({ code: 'agent_budget', message: expect.stringMatching(/budget of its team/) });
     expect(model.calls).toHaveLength(1);
   });
 });
 
-describe('delegation to the models of a team (RN-DEL-001 to RN-DEL-004)', () => {
-  async function teamWith(model: ScriptedModel, delegation: Record<string, unknown> = {}, models = ['amazon.nova-micro']) {
-    const mcp = new FakeMcp();
+describe('delegation to the executors of a team (RN-DEL-001 to RN-DEL-004)', () => {
+  const profiles = (args: unknown) => ({
+    text: JSON.stringify(
+      (args as { notebook: string }).notebook === 'nb1'
+        ? [{ name: 'Reviewer', description: 'Checks a text against the rules' }]
+        : [{ name: 'Reviewer', description: 'Reviews references' }, { name: 'Writer', description: 'Writes' }],
+    ),
+    isError: false,
+  });
+  async function teamWith(model: ScriptedModel, delegation: Record<string, unknown> = {}, executors = ['amazon.nova-micro']) {
+    const mcp = new FakeMcp(undefined, {
+      list_agent_profiles: profiles,
+      list_notebooks: () => ({ text: JSON.stringify([{ notebookId: 'nb1', name: 'Notes' }, { notebookId: 'nb2', name: 'References' }]), isError: false }),
+    });
     const w = await world({ model, mcp });
-    const team = ((await (await w.as('/api/teams', { method: 'POST', json: { name: 'Crew', models, delegation: { ...LIMITS, ...delegation } } })).json()) as Body)[
-      'team'
-    ] as Record<string, unknown>;
-    const id = await conversationIn(w, { teamId: team['id'], model: 'amazon.nova-lite', notebook: 'nb1', profile: 'Editor' });
-    return { w, mcp, team, id };
+    const id = await conversationIn(w, { team: { ...TEAM, executors, delegation: { ...LIMITS, ...delegation } }, model: 'amazon.nova-lite', notebook: 'nb1', readNotebooks: ['nb2'] });
+    return { w, mcp, id };
   }
 
-  it('runs a delegation on the model named, as the conversation\'s agent, and counts it', async () => {
+  it('runs a delegation on the executor named, as the profile the lead gave it, and counts it', async () => {
     const model = new ScriptedModel([
-      toolUse(DELEGATE_TOOL, { model: 'amazon.nova-micro', task: 'Summarize the notebook' }),
+      toolUse(DELEGATE_TOOL, { model: 'amazon.nova-micro', profile: 'Writer', task: 'Write the summary' }),
       answer('The summary is X'),
       answer('Done: X'),
     ]);
     const { w, mcp, id } = await teamWith(model);
     const { events } = await send(w, id, 'Summarize');
-    const delegate = model.calls[0]!.tools.find((t) => t.toolSpec?.name === DELEGATE_TOOL);
-    expect(delegate?.toolSpec?.description).toMatch(/- amazon.nova-micro: Amazon Nova Micro/);
+    const tool = model.calls[0]!.tools.find((t) => t.toolSpec?.name === DELEGATE_TOOL)!;
+    expect(tool.toolSpec?.description).toMatch(/- amazon.nova-micro \(Amazon Nova Micro\): Text only/);
+    // Two notebooks declare a Reviewer: the lead names each with its notebook.
+    const schema = tool.toolSpec?.inputSchema?.json as { properties: { profile: { enum: string[] } } };
+    expect(schema.properties.profile.enum).toEqual(['Reviewer (nb1)', 'Reviewer (nb2)', 'Writer']);
     expect(model.calls[1]!.modelId).toMatch(/micro$/);
-    expect(model.calls[1]!.messages[0]!.content).toEqual([{ text: 'Summarize the notebook' }]);
-    const system = model.calls[1]!.system[0] && 'text' in model.calls[1]!.system[0] ? model.calls[1]!.system[0].text : '';
-    expect(system).toMatch(/delegated to you at depth 1/);
-    expect(system).toContain('Editor');
-    // The delegation reuses the context of the conversation: MemorySmith is read once.
-    expect(mcp.calls.filter((c) => c.name === 'get_agent_profile')).toHaveLength(1);
-    expect(events.find((e) => e.event === 'delegation')!.data).toMatchObject({ model: 'amazon.nova-micro', depth: 1 });
+    expect(model.calls[1]!.messages[0]!.content).toEqual([{ text: 'Write the summary' }]);
+    const system = 'text' in model.calls[1]!.system[0]! ? model.calls[1]!.system[0].text! : '';
+    expect(system).toMatch(/You are an executor .* at depth 1/);
+    expect(system).toMatch(/Work as the agent profile "Writer"/);
+    expect(system).not.toMatch(/You lead a team/);
+    expect(mcp.calls).toContainEqual({ name: 'get_agent_profile', args: { notebook: 'nb2', name: 'Writer' } });
+    expect(events.find((e) => e.event === 'delegation')!.data).toMatchObject({ agent: 'Writer', model: 'amazon.nova-micro', depth: 1 });
     expect(events.find((e) => e.event === 'tool_result' && e.data['depth'] === 0)!.data).toMatchObject({ text: 'The summary is X', isError: false });
     const report = (await (await w.as('/api/usage')).json()) as Body;
     expect(report['byModel']!['amazon.nova-micro']).toMatchObject({ calls: 1 });
   });
 
   it('gives a refused delegation to the model as a tool error', async () => {
-    const model = new ScriptedModel([toolUse(DELEGATE_TOOL, { model: 'amazon.nova-pro', task: 'x' }), answer('ok')]);
+    const model = new ScriptedModel([
+      toolUse(DELEGATE_TOOL, { model: 'amazon.nova-pro', task: 'x' }),
+      toolUse(DELEGATE_TOOL, { model: 'amazon.nova-micro', profile: 'Stranger', task: 'x' }),
+      answer('ok'),
+    ]);
     const { w, id } = await teamWith(model);
     const { events } = await send(w, id, 'Go');
-    expect(events.find((e) => e.event === 'tool_result')!.data).toMatchObject({ isError: true, text: expect.stringMatching(/does not delegate to "amazon.nova-pro"/) });
-    expect(model.calls).toHaveLength(2);
+    const results = events.filter((e) => e.event === 'tool_result').map((e) => e.data);
+    expect(results[0]).toMatchObject({ isError: true, text: expect.stringMatching(/"amazon.nova-pro" is not an executor/) });
+    expect(results[1]).toMatchObject({ isError: true, text: expect.stringMatching(/"Stranger" is not a profile/) });
+    expect(model.calls).toHaveLength(3);
   });
 
   it('refuses more delegations at once than the team allows', async () => {
@@ -560,7 +573,7 @@ describe('delegation to the models of a team (RN-DEL-001 to RN-DEL-004)', () => 
     expect((offered?.toolSpec?.inputSchema?.json as { properties: { model: { enum: string[] } } }).properties.model.enum).toEqual(['amazon.nova-micro', 'amazon.nova-lite']);
   });
 
-  it('holds a delegation to the notebooks of the conversation', async () => {
+  it('holds an executor to the notebooks of the conversation', async () => {
     const model = new ScriptedModel([
       toolUse(DELEGATE_TOOL, { model: 'amazon.nova-micro', task: 'Read elsewhere' }),
       toolUse('get_notebook_context', { notebook: 'nb-other' }),

@@ -48,7 +48,9 @@
     "emptyWithNotebooks": "O assistente trabalha nos cadernos escolhidos na engrenagem.",
     "chooseNotebooks": "Escolher cadernos",
     "agentChipHint": "Quem responde e em que modelo: mude na engrenagem",
-    "balance": "Saldo do mês: {{amount}}"
+    "balance": "Saldo do mês: {{amount}}",
+    "teamChip_one": "Equipe · {{lead}} lidera, {{count}} executor",
+    "teamChip_other": "Equipe · {{lead}} lidera, {{count}} executores"
   },
   "project": {
     "plural": "Projetos",
@@ -94,7 +96,7 @@
     "add": "Anexar"
   },
   "usage": {
-    "title": "Uso",
+    "title": "Consumo",
     "month": "Este mês",
     "monthLabel": "Mês",
     "summary": "{{used}} de {{quota}}; renova em {{renews}}.",
@@ -151,7 +153,9 @@
       "calls": "Chamadas",
       "settings": "Configurações do Bedrock",
       "events": "Eventos"
-    }
+    },
+    "defaultsTitle": "Configuração · novas conversas",
+    "defaultsIntro": "O que toda conversa nova começa usando. Mudar aqui não altera as conversas que já existem: para uma delas, use a engrenagem dela."
   },
   "notebooks": {
     "explain": "O assistente lê e grava no caderno principal, e só lê os auxiliares. A orientação, as pastas, os modelos de nota e os perfis de agente de todos entram no contexto de cada execução.",
@@ -189,21 +193,21 @@
     "modelHint": "Em que modelo o agente roda nesta conversa.",
     "searchModels": "Buscar modelos",
     "modelsFoot": "Preços por milhão de tokens, entrada e saída. O titular do MemorySmith Chat define quais modelos cada assinatura libera.",
-    "team": "Equipe",
-    "teamHint": "Opcional: os modelos para os quais este agente pode delegar partes da tarefa, e os limites. Não muda o agente, o modelo nem os cadernos.",
-    "searchTeams": "Buscar equipes",
-    "noTeams": "Você ainda não tem equipes: monte uma na página Equipes.",
-    "editTeam": "Editar a equipe",
-    "editTeamHint": "Muda em todas as conversas que a usam.",
-    "keep": "Usar estas configurações nas novas conversas",
     "inThisConversation": "Nesta conversa",
-    "delegatesTo": "Delega para",
     "limit": "Limite",
     "writesIn": "Grava em",
-    "noTeam": "Sem equipe",
-    "noTeamDetail": "O agente faz tudo sozinho, sem delegar.",
-    "teamsFoot": "As equipes são montadas na página Equipes.",
-    "manageTeams": "Montar equipes"
+    "whoAnswers": "Quem responde",
+    "modes": {
+      "agent": "Agente",
+      "team": "Equipe"
+    },
+    "lead": "Líder",
+    "leadHint": "O modelo que conversa com você e coordena: escolhe a quem delegar cada parte e com qual perfil. Não tem perfil próprio.",
+    "executors": "Executores",
+    "executorsHint": "Os modelos que recebem as tarefas. O líder vê o ponto forte e o preço de cada um. Até {{limit}}.",
+    "addExecutor": "Adicionar executor...",
+    "executorsFoot": "O líder também recebe os perfis dos cadernos da conversa e escolhe um para cada tarefa.",
+    "inNewConversations": "Nas novas conversas"
   },
   "models": {
     "documents": "Documentos",
@@ -266,9 +270,9 @@
   },
   "nav": {
     "label": "Menu do chat",
-    "conversations": "Conversas",
-    "usage": "Uso",
-    "teams": "Equipes"
+    "conversations": "Chat",
+    "usage": "Consumo",
+    "settings": "Configuração"
   },
   "environment": {
     "production": "Produção",
@@ -277,15 +281,9 @@
     "disposable": "O que é escrito neste ambiente é descartável."
   },
   "team": {
-    "plural": "Equipes",
-    "one": "Equipe",
-    "new": "Nova equipe",
-    "name": "Nome",
-    "explain": "Uma equipe são os modelos para os quais o agente de uma conversa pode delegar partes de uma tarefa, e os limites que o chat aplica dentro da sua assinatura. Ela não tem caderno nem perfil: esses são da conversa, e cada delegação trabalha como o agente dela, no modelo escolhido, vendo só a tarefa.",
-    "upTo": "até {{budget}}",
     "perConversation": "{{budget}} por conversa",
-    "noDelegation": "A sua assinatura não libera delegação, então não há equipes.",
-    "limits": "Limites",
+    "noDelegation": "A sua assinatura não libera delegação, então não há equipe.",
+    "limits": "Limites da equipe",
     "budget": "Orçamento por conversa",
     "noBudget": "sem orçamento além da quota",
     "delegationBudget": "Orçamento das delegações",
@@ -293,18 +291,7 @@
     "maxConcurrent": "Ao mesmo tempo (no máximo {{max}})",
     "tools": "Ferramentas do MemorySmith",
     "toolsHint": "Nomes separados por vírgula; vazio para todas",
-    "toolCount_one": "{{count}} ferramenta",
-    "toolCount_other": "{{count}} ferramentas",
-    "allTools": "todas as ferramentas",
-    "delegationSummary": "até {{depth}} nível(is), {{concurrent}} de cada vez, {{budget}} por resposta",
-    "deleteConfirm": "Excluir a equipe {{name}}? As conversas que a usam param de delegar até você escolher outra.",
-    "delegationBudgetHint": "O que as delegações de uma resposta gastam juntas.",
-    "modelsLabel": "Modelos",
-    "modelsHint": "Para quais modelos o agente delega. Até {{limit}}.",
-    "addModel": "Adicionar modelo...",
-    "delegatesTo": "Delega para {{models}}",
-    "models_one": "{{count}} modelo",
-    "models_other": "{{count}} modelos"
+    "delegationBudgetHint": "O que as delegações de uma resposta gastam juntas."
   },
   "combo": {
     "add": "Adicionar…",

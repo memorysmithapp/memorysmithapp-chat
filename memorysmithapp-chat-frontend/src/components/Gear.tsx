@@ -15,34 +15,31 @@ import {
   type Team,
 } from '../api';
 import { Combo, type ComboOption } from './Combo';
-import { Button } from './controls';
+import { Button, Segmented } from './controls';
 import { AgentProfileIcon, BookIcon, CloseIcon, CpuIcon } from './icons';
 import type { WorkspaceData } from './Workspace';
 
 export type GearTab = 'notebooks' | 'agent' | 'context' | 'calls' | 'settings' | 'events';
 /** The most auxiliary notebooks a conversation reads, as the API holds it. */
 const MAX_READ_NOTEBOOKS = 8;
+/** The most executors a team has, as the API holds it. */
+const MAX_EXECUTORS = 8;
 
 const TABS: readonly GearTab[] = ['notebooks', 'agent', 'context', 'calls', 'settings', 'events'];
+/** The tabs of the page Settings: those that make sense outside a conversation. */
+const DEFAULT_TABS: readonly GearTab[] = ['notebooks', 'agent', 'settings'];
 
 export type LoggedEvent = StreamEvent & { readonly at: Date };
 
-const DEFAULTS_KEY = 'chat.defaults';
-
-/** The settings a new conversation starts with: those the person kept, within what the subscription allows now. */
+/** The settings a new conversation starts with: the defaults the person kept, within what the subscription allows now. */
 export function defaultsOf(data: WorkspaceData): ConversationSettings {
   const models = data.me.subscription?.models ?? [];
-  const blank: ConversationSettings = { teamId: null, model: models[0]?.id ?? '', notebook: null, profile: null, readNotebooks: [], inference: null };
-  try {
-    const kept = JSON.parse(localStorage.getItem(DEFAULTS_KEY) ?? 'null') as ConversationSettings | null;
-    if (!kept || !models.some((m) => m.id === kept.model)) return blank;
-    return { ...blank, ...kept, teamId: kept.teamId && data.teams.some((x) => x.id === kept.teamId) ? kept.teamId : null };
-  } catch {
-    return blank;
-  }
+  return models.some((m) => m.id === data.defaults.model) ? data.defaults : { ...data.defaults, model: models[0]?.id ?? '' };
 }
 
 interface GearProps {
+  /** A conversation's own settings, or the defaults of every new one (the page Settings). */
+  readonly scope?: 'conversation' | 'defaults';
   readonly tab: GearTab;
   readonly onTab: (tab: GearTab) => void;
   readonly conversation: Conversation | null;
@@ -91,19 +88,20 @@ export function Gear(props: GearProps) {
     <div className="modal-scrim" onMouseDown={(e) => e.target === e.currentTarget && props.onClose()}>
       <div className="modal" role="dialog" aria-modal="true" aria-labelledby="gear-title">
         <header className="modal-head">
-          <h2 id="gear-title">{t('gear.title', { title: props.conversation?.title ?? t('conversation.new') })}</h2>
+          <h2 id="gear-title">{props.scope === 'defaults' ? t('gear.defaultsTitle') : t('gear.title', { title: props.conversation?.title ?? t('conversation.new') })}</h2>
           <button className="icon-button is-bare" aria-label={t('gear.close')} title={t('gear.close')} onClick={props.onClose}>
             <CloseIcon width={18} height={18} />
           </button>
         </header>
         <div className="tabs" role="tablist">
-          {TABS.map((tab) => (
+          {(props.scope === 'defaults' ? DEFAULT_TABS : TABS).map((tab) => (
             <button key={tab} role="tab" className={`tab${props.tab === tab ? ' is-selected' : ''}`} aria-selected={props.tab === tab} onClick={() => props.onTab(tab)}>
               {t(`gear.tabs.${tab}`)}
             </button>
           ))}
         </div>
         <div className="modal-body">
+          {props.scope === 'defaults' && <p className="box-intro">{t('gear.defaultsIntro')}</p>}
           {error && (
             <p role="alert" className="callout is-stop">
               {error}
@@ -229,25 +227,63 @@ export function useModelOption() {
   });
 }
 
-/** What a team is, in a line: the models it delegates to, and its limit. */
-export function useTeamLine(models: readonly CatalogEntry[]) {
-  const { t } = useTranslation();
-  const modelName = (id: string) => models.find((m) => m.id === id)?.name ?? id;
-  return (team: Team) => ({
-    detail: t('team.delegatesTo', { models: team.models.map(modelName).join(', ') }),
-    meta: [t('team.models', { count: team.models.length }), ...(team.budgetUsd !== null ? [t('team.upTo', { budget: dollars(team.budgetUsd) })] : [])].join(' · '),
-  });
+/** The team a conversation starts with when the person switches to a team: the cheapest other model executes. */
+function teamToStart(data: WorkspaceData, lead: string): Team {
+  const models = data.me.subscription!.models;
+  const caps = data.me.subscription!.subagents;
+  const cheapest = [...models].filter((m) => m.id !== lead).sort((a, b) => (a.price?.output ?? 0) - (b.price?.output ?? 0))[0] ?? models[0]!;
+  return { executors: [cheapest.id], tools: null, budgetUsd: null, delegation: { maxDepth: 1, maxConcurrent: Math.min(2, caps.maxConcurrent), budgetUsd: 0.5 } };
 }
 
-function AgentTab({ settings, change, data, notebooks, nameOf, onClose }: TabProps) {
+/** The limits of a team, edited as text and sent when a field is left. */
+function TeamLimits({ team, data, onTeam }: { team: Team; data: WorkspaceData; onTeam: (team: Team) => void }) {
+  const { t } = useTranslation();
+  const caps = data.me.subscription!.subagents;
+  const fields = (x: Team) => ({
+    budget: x.budgetUsd != null ? String(x.budgetUsd) : '',
+    delegationBudget: String(x.delegation.budgetUsd),
+    maxDepth: String(x.delegation.maxDepth),
+    maxConcurrent: String(x.delegation.maxConcurrent),
+    tools: x.tools?.join(', ') ?? '',
+  });
+  const [draft, setDraft] = useState(fields(team));
+  useEffect(() => setDraft(fields(team)), [team]);
+  const send = () =>
+    onTeam({
+      ...team,
+      budgetUsd: draft.budget.trim() ? Number(draft.budget) : null,
+      tools: draft.tools.trim() ? draft.tools.split(',').map((x) => x.trim()).filter(Boolean) : null,
+      delegation: { maxDepth: Number(draft.maxDepth), maxConcurrent: Number(draft.maxConcurrent), budgetUsd: Number(draft.delegationBudget) },
+    });
+  const field = (key: keyof typeof draft, label: string, props: Record<string, unknown>, hint?: string) => (
+    <label className="field">
+      <span className="field-label">{label}</span>
+      <input {...props} value={draft[key]} onChange={(e) => setDraft({ ...draft, [key]: e.target.value })} onBlur={send} />
+      {hint && <span className="field-hint">{hint}</span>}
+    </label>
+  );
+  return (
+    <div className="box">
+      <h3>{t('team.limits')}</h3>
+      <div className="form-grid">
+        {field('budget', `${t('team.budget')} (US$)`, { type: 'number', min: 0.01, step: 0.01, placeholder: t('team.noBudget') })}
+        {field('delegationBudget', `${t('team.delegationBudget')} (US$)`, { type: 'number', min: 0.01, step: 0.01 }, t('team.delegationBudgetHint'))}
+        {field('maxDepth', t('team.maxDepth', { max: caps.maxDepth }), { type: 'number', min: 1, max: caps.maxDepth })}
+        {field('maxConcurrent', t('team.maxConcurrent', { max: caps.maxConcurrent }), { type: 'number', min: 1, max: caps.maxConcurrent })}
+        {field('tools', t('team.tools'), { placeholder: t('team.toolsHint') })}
+      </div>
+    </div>
+  );
+}
+
+function AgentTab({ scope, settings, change, data, notebooks, nameOf }: TabProps) {
   const { t } = useTranslation();
   const models = data.me.subscription!.models;
   const modelOption = useModelOption();
-  const teamLine = useTeamLine(models);
-  const team = settings.teamId ? data.teams.find((x) => x.id === settings.teamId) : undefined;
-  const [kept, setKept] = useState(false);
+  const team = settings.team;
   const profiles = useProfiles(settings.notebook ? [settings.notebook] : []);
   const modelName = (id: string) => models.find((m) => m.id === id)?.name ?? id;
+  const noDelegation = data.me.subscription!.subagents.maxDepth === 0;
 
   const profileOptions: ComboOption[] = [
     { value: '', title: t('agentTab.defaultAssistant'), detail: t('agentTab.defaultAssistantDetail') },
@@ -255,82 +291,92 @@ function AgentTab({ settings, change, data, notebooks, nameOf, onClose }: TabPro
       ? (profiles.get(settings.notebook) ?? []).map((p) => ({ value: p.name, title: p.name, ...(p.description ? { detail: p.description } : {}), group: nameOf(settings.notebook!) }))
       : []),
   ];
-  const teamOptions: ComboOption[] = [
-    { value: '', title: t('agentTab.noTeam'), detail: t('agentTab.noTeamDetail') },
-    ...data.teams.map((x) => ({ value: x.id, title: x.name, ...teamLine(x) })),
-  ];
-  const openTeams = () => {
-    onClose();
-    data.open({ kind: 'teams', ...(team ? { edit: team.id } : {}) });
-  };
-  const keep = () => {
-    localStorage.setItem(DEFAULTS_KEY, JSON.stringify(settings));
-    setKept(true);
+  const chooseMode = (mode: 'agent' | 'team') => {
+    if (mode === 'team' && !team) void change({ team: teamToStart(data, settings.model) });
+    if (mode === 'agent' && team) void change({ team: null });
   };
 
-  const summary: [string, string][] = [
-    [t('agentTab.agent'), settings.profile ?? t('agentTab.defaultAssistant')],
-    [t('agentTab.model'), modelName(settings.model)],
-    [t('agentTab.team'), team ? team.name : t('none')],
-    ...(team ? [[t('agentTab.delegatesTo'), team.models.map(modelName).join(', ')] as [string, string]] : []),
-    ...(team?.budgetUsd != null ? [[t('agentTab.limit'), t('team.perConversation', { budget: dollars(team.budgetUsd) })] as [string, string]] : []),
-    [t('agentTab.writesIn'), settings.notebook ? nameOf(settings.notebook) : t('none')],
-  ];
+  const summary: [string, string][] = team
+    ? [
+        [t('agentTab.lead'), modelName(settings.model)],
+        [t('agentTab.executors'), team.executors.map(modelName).join(', ')],
+        ...(team.budgetUsd != null ? [[t('agentTab.limit'), t('team.perConversation', { budget: dollars(team.budgetUsd) })] as [string, string]] : []),
+        [t('agentTab.writesIn'), settings.notebook ? nameOf(settings.notebook) : t('none')],
+      ]
+    : [
+        [t('agentTab.agent'), settings.profile ?? t('agentTab.defaultAssistant')],
+        [t('agentTab.model'), modelName(settings.model)],
+        [t('agentTab.writesIn'), settings.notebook ? nameOf(settings.notebook) : t('none')],
+      ];
 
   return (
     <div className="with-summary">
       <div>
-        <Combo
-          label={t('agentTab.agent')}
-          hint={settings.notebook ? t('agentTab.agentHint') : t('agentTab.agentNeedsNotebook')}
-          icon={<AgentProfileIcon width={18} height={18} />}
-          options={profileOptions}
-          value={settings.profile ?? ''}
-          placeholder={t('agentTab.defaultAssistant')}
-          searchLabel={t('agentTab.searchProfiles')}
-          footer={t('agentTab.profilesFoot')}
-          disabled={notebooks === null}
-          onChange={(name) => void change({ profile: name || null })}
+        <Segmented
+          label={t('agentTab.whoAnswers')}
+          value={team ? 'team' : 'agent'}
+          onChange={chooseMode}
+          options={(['agent', 'team'] as const).map((m) => ({ value: m, label: t(`agentTab.modes.${m}`), ...(m === 'team' && noDelegation ? { disabled: true } : {}) }))}
         />
-        <Combo
-          label={t('agentTab.model')}
-          hint={t('agentTab.modelHint')}
-          icon={<CpuIcon width={18} height={18} />}
-          options={models.map(modelOption)}
-          value={settings.model}
-          placeholder={t('agentTab.model')}
-          searchLabel={t('agentTab.searchModels')}
-          footer={t('agentTab.modelsFoot')}
-          onChange={(model) => void change({ model })}
-        />
-        <Combo
-          label={t('agentTab.team')}
-          hint={t('agentTab.teamHint')}
-          icon={<CpuIcon width={18} height={18} />}
-          options={teamOptions}
-          value={settings.teamId ?? ''}
-          placeholder={t('agentTab.noTeam')}
-          searchLabel={t('agentTab.searchTeams')}
-          footer={data.teams.length === 0 ? t('agentTab.noTeams') : t('agentTab.teamsFoot')}
-          onChange={(teamId) => void change({ teamId: teamId || null })}
-        />
-        <div className="card-actions">
-          <button className="link-button" onClick={openTeams}>
-            {team ? t('agentTab.editTeam') : t('agentTab.manageTeams')}
-          </button>
-          {team && <span className="field-hint">{t('agentTab.editTeamHint')}</span>}
-        </div>
-        <div className="card-actions">
-          <Button onClick={keep}>{t('agentTab.keep')}</Button>
-          {kept && (
-            <span className="state-chip" data-state="ready">
-              {t('saved')}
-            </span>
-          )}
-        </div>
+        {noDelegation && <p className="field-hint">{t('team.noDelegation')}</p>}
+        {!team ? (
+          <>
+            <Combo
+              label={t('agentTab.agent')}
+              hint={settings.notebook ? t('agentTab.agentHint') : t('agentTab.agentNeedsNotebook')}
+              icon={<AgentProfileIcon width={18} height={18} />}
+              options={profileOptions}
+              value={settings.profile ?? ''}
+              placeholder={t('agentTab.defaultAssistant')}
+              searchLabel={t('agentTab.searchProfiles')}
+              footer={t('agentTab.profilesFoot')}
+              disabled={notebooks === null}
+              onChange={(name) => void change({ profile: name || null })}
+            />
+            <Combo
+              label={t('agentTab.model')}
+              hint={t('agentTab.modelHint')}
+              icon={<CpuIcon width={18} height={18} />}
+              options={models.map(modelOption)}
+              value={settings.model}
+              placeholder={t('agentTab.model')}
+              searchLabel={t('agentTab.searchModels')}
+              footer={t('agentTab.modelsFoot')}
+              onChange={(model) => void change({ model })}
+            />
+          </>
+        ) : (
+          <>
+            <Combo
+              label={t('agentTab.lead')}
+              hint={t('agentTab.leadHint')}
+              icon={<CpuIcon width={18} height={18} />}
+              options={models.map(modelOption)}
+              value={settings.model}
+              placeholder={t('agentTab.lead')}
+              searchLabel={t('agentTab.searchModels')}
+              footer={t('agentTab.modelsFoot')}
+              onChange={(model) => void change({ model })}
+            />
+            <Combo
+              multiple
+              label={t('agentTab.executors')}
+              hint={t('agentTab.executorsHint', { limit: MAX_EXECUTORS })}
+              icon={<CpuIcon width={18} height={18} />}
+              options={models.map(modelOption)}
+              value={[...team.executors]}
+              limit={MAX_EXECUTORS}
+              placeholder={t('agentTab.addExecutor')}
+              searchLabel={t('agentTab.searchModels')}
+              footer={t('agentTab.executorsFoot')}
+              onChange={(executors) => executors.length > 0 && void change({ team: { ...team, executors } })}
+            />
+            <TeamLimits team={team} data={data} onTeam={(next) => void change({ team: next })} />
+          </>
+        )}
       </div>
-      <aside className="summary" aria-label={t('agentTab.inThisConversation')}>
-        <h3>{t('agentTab.inThisConversation')}</h3>
+      <aside className="summary" aria-label={t(scope === 'defaults' ? 'agentTab.inNewConversations' : 'agentTab.inThisConversation')}>
+        <h3>{t(scope === 'defaults' ? 'agentTab.inNewConversations' : 'agentTab.inThisConversation')}</h3>
         <ul>
           {summary.map(([label, value]) => (
             <li key={label}>

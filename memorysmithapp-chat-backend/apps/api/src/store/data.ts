@@ -1,6 +1,6 @@
 /**
  * The data of one subscription: its projects, conversations and messages,
- * attachments, teams, usage and runs. Opened with the subscription
+ * attachments, the defaults of a new conversation, usage and runs. Opened with the subscription
  * the API resolved from the token, it writes no key that does not start with
  * it (INV-09).
  */
@@ -19,19 +19,29 @@ export interface Project {
   readonly updatedAt: string;
 }
 
+/** What the settings of a conversation choose, and the defaults a new one starts with. */
+export interface ConversationSettings {
+  readonly model: string;
+  readonly notebook: string | null;
+  readonly readNotebooks: readonly string[];
+  readonly profile: string | null;
+  readonly team: Team | null;
+  readonly inference: InferenceSettings | null;
+}
+
 export interface Conversation {
   readonly id: string;
   readonly title: string;
   readonly projectId: string | null;
-  /** The team that answers it; null, or absent on a conversation kept before teams, when one agent does. */
-  readonly teamId?: string | null;
+  /** The team that answers it, led on its model; null, or absent on one kept before ADR-018, when one agent does. */
+  readonly team?: Team | null;
   /** The main MemorySmith notebook, which the conversation reads and writes, by its identifier. */
   readonly notebook: string | null;
   /** The auxiliary notebooks, which it only reads; absent on a conversation kept before they existed. */
   readonly readNotebooks?: readonly string[];
   /** What it sends to Bedrock beside the messages; absent means the defaults. */
   readonly inference?: InferenceSettings | null;
-  /** The agent profile of that notebook it works as, when no team answers it. */
+  /** The agent profile of that notebook it works as; null under a team, whose lead has none. */
   readonly profile: string | null;
   readonly model: string;
   readonly messageCount: number;
@@ -252,23 +262,14 @@ export class SubscriptionData {
     return `${this.keys.subscriptionId}/${attachmentId}`;
   }
 
-  // ---- Teams (RN-AGT-001) ---------------------------------------------------
+  // ---- The defaults of a new conversation (RN-CHAT-006) ------------------------
 
-  /** The teams, without those kept before ADR-017, which had a lead and members instead of models. */
-  async teams(): Promise<Team[]> {
-    return (await this.table.query(this.keys.root, 'TEAM#')).flatMap((item) => (isTeam(item) ? [strip<Team>(item)!] : []));
+  async defaults(): Promise<ConversationSettings | undefined> {
+    const { pk, sk } = this.keys.defaults();
+    return strip<ConversationSettings>(await this.table.get(pk, sk));
   }
-  async team(id: string): Promise<Team | undefined> {
-    const { pk, sk } = this.keys.team(id);
-    const item = await this.table.get(pk, sk);
-    return item && isTeam(item) ? strip<Team>(item) : undefined;
-  }
-  async putTeam(team: Team): Promise<void> {
-    await this.table.put({ ...this.keys.team(team.id), ...team });
-  }
-  async deleteTeam(id: string): Promise<void> {
-    const { pk, sk } = this.keys.team(id);
-    await this.table.delete(pk, sk);
+  async putDefaults(settings: ConversationSettings): Promise<void> {
+    await this.table.put({ ...this.keys.defaults(), ...settings });
   }
 
   // ---- Usage (RN-USE-001) ----------------------------------------------------
@@ -341,6 +342,3 @@ export class SubscriptionData {
   }
 }
 
-function isTeam(item: Item): boolean {
-  return Array.isArray(item['models']) && typeof item['delegation'] === 'object' && item['delegation'] !== null;
-}

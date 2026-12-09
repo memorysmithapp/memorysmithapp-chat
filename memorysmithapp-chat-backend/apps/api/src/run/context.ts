@@ -11,7 +11,8 @@
  *    those an auxiliary notebook declares, as reference;
  * 5. which notebook it writes in and which it only reads (RN-NBK-002);
  * 6. the project's instructions;
- * 7. the team it delegates to, and the limits the chat enforces on it.
+ * 7. under a team, its executors, the profiles they may work as, and the
+ *    limits the chat enforces on it.
  *
  * The person's messages follow it. Skills stay out: the model reads one with
  * `get_skill` when a task needs it, as the server instructs.
@@ -48,6 +49,8 @@ export interface ContextInput {
   readonly profile: string | null;
   readonly projectInstructions: string | null;
   readonly team: Team | null;
+  /** The profiles of the conversation's notebooks, read once a run under a team; read here when absent. */
+  readonly teamProfiles?: readonly TeamProfile[];
   readonly today: string;
   readonly attachmentNote: string | null;
 }
@@ -78,13 +81,35 @@ export function preambleOf(input: ContextInput): string {
   return lines.join('\n');
 }
 
+/** A profile of one of the conversation's notebooks, which the lead may give an executor to work as. */
+export interface TeamProfile {
+  readonly notebook: string;
+  readonly name: string;
+  readonly description: string;
+  /** How the lead names it: its name, or its name and notebook when two notebooks have one of that name. */
+  readonly label: string;
+}
+
+/** The profiles of some notebooks, with their descriptions, read from MemorySmith and kept nowhere (RN-DEL-001). */
+export async function teamProfilesOf(session: McpSession, notebooks: readonly string[]): Promise<TeamProfile[]> {
+  const lists = await Promise.all(
+    [...new Set(notebooks)].map(async (notebook) => {
+      const outcome = await session.call('list_agent_profiles', { notebook });
+      return outcome.isError ? [] : profileListOf(outcome.text).map((p) => ({ notebook, ...p }));
+    }),
+  );
+  const all = lists.flat();
+  return all.map((p) => ({ ...p, label: all.filter((q) => q.name === p.name).length > 1 ? `${p.name} (${p.notebook})` : p.name }));
+}
+
 /**
- * The preamble of a delegation, which replaces the conversation's: it works as
- * the conversation's agent, on its own model, and answers whoever delegated.
+ * The preamble of a delegation, which replaces the lead's: an executor on its
+ * own model, with the conversation's notebooks, answering the lead.
  */
-export function delegatedPreambleOf(input: { environment: string; model: CatalogModel; depth: number; today: string }): string {
+export function delegatedPreambleOf(input: { environment: string; model: CatalogModel; depth: number; today: string; profile: string | null }): string {
   return [
-    `You are the assistant of MemorySmith Chat (${input.environment}), running on ${input.model.name}, with a task the agent of this conversation delegated to you at depth ${input.depth}. You work as that agent, with the context below, but you see nothing of the conversation but the task.`,
+    `You are an executor of MemorySmith Chat (${input.environment}), running on ${input.model.name}, with a task the lead of this conversation's team delegated to you at depth ${input.depth}. You see nothing of the conversation but the task, and you work in its notebooks.`,
+    ...(input.profile ? [`Work as the agent profile "${input.profile}", which follows.`] : []),
     'Do the task with the tools you have and answer with its result only: your answer is returned to whoever delegated it, not to the person.',
     'MemorySmith is the source of notebooks, notes, guidance, agent profiles and skills: reach them only through the tools of its MCP server, and never invent them.',
     'Every write to MemorySmith runs in a Work session opened with begin_work, as the server instructs.',
@@ -92,11 +117,24 @@ export function delegatedPreambleOf(input: { environment: string; model: Catalog
   ].join('\n');
 }
 
-function policyOf(team: Team, modelName: (id: string) => string): string {
-  const lines = [`This conversation delegates through the team "${team.name}" of MemorySmith Chat, whose limits the chat enforces:`];
-  lines.push(`- Tasks are delegated with delegate_to_model to ${team.models.map(modelName).join(', ')}: each works as you, on its own model, and sees only the task.`);
-  lines.push(`- At most ${team.delegation.maxConcurrent} at once, ${team.delegation.maxDepth} level(s) deep, within US$ ${team.delegation.budgetUsd} per run.`);
-  lines.push(team.tools ? `- MemorySmith tools this conversation may call: ${team.tools.join(', ')}.` : '- This conversation may call every MemorySmith tool.');
+/** What one executor is to the lead: its model, what it does well, and what it costs. */
+export function executorLineOf(id: string): string {
+  const model = modelOf(id);
+  if (!model) return `- ${id}`;
+  return `- ${model.id} (${model.name}): ${model.strengths} US$ ${model.price.input} per million input tokens, US$ ${model.price.output} per million output tokens.`;
+}
+
+function policyOf(team: Team, profiles: readonly TeamProfile[]): string {
+  const lines = [
+    'You lead a team of MemorySmith Chat. You talk with the person and coordinate: delegate a part of the task with delegate_to_model to the executor that does it well for its price, give it a profile when one fits, and put the results together.',
+    'The executors:',
+    ...team.executors.map(executorLineOf),
+    profiles.length > 0 ? "The agent profiles of the conversation's notebooks, which an executor may work as:" : "The conversation's notebooks declare no agent profile: an executor works without one.",
+    ...profiles.map((p) => `- ${p.label}: ${p.description || 'no description'}`),
+    'The limits the chat enforces:',
+    `- At most ${team.delegation.maxConcurrent} delegation(s) at once, ${team.delegation.maxDepth} level(s) deep, within US$ ${team.delegation.budgetUsd} per run.`,
+    team.tools ? `- MemorySmith tools this conversation may call: ${team.tools.join(', ')}.` : '- This conversation may call every MemorySmith tool.',
+  ];
   if (team.budgetUsd !== null) lines.push(`- This conversation stops at US$ ${team.budgetUsd}.`);
   return lines.join('\n');
 }
@@ -161,7 +199,10 @@ export async function contextOf(input: ContextInput): Promise<ContextSection[]> 
   if (input.projectInstructions?.trim()) {
     sections.push({ source: 'project', title: "The project's instructions", text: input.projectInstructions.trim() });
   }
-  if (input.team) sections.push({ source: 'policy', title: `The team ${input.team.name}`, text: policyOf(input.team, (id) => modelOf(id)?.name ?? id) });
+  if (input.team) {
+    const profiles = input.teamProfiles ?? (await teamProfilesOf(input.session, notebooks.map((n) => n.id)));
+    sections.push({ source: 'policy', title: 'The team', text: policyOf(input.team, profiles) });
+  }
   return sections;
 }
 
