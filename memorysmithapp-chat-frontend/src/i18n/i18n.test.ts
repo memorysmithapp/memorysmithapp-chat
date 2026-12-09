@@ -29,6 +29,7 @@ describe('the languages of the page', () => {
     const keys = new Set(keysOf(LANGUAGES.en_US));
     const asked = sources.flatMap((file) => [...readFileSync(join(root, file), 'utf8').matchAll(/\bt\('([a-zA-Z_.]+)'/g)].map((m) => m[1]!));
     expect(asked.length).toBeGreaterThan(50);
-    expect(asked.filter((key) => !keys.has(key))).toEqual([]);
+    // A key with a count may be written in its plural forms, as i18next reads them.
+    expect(asked.filter((key) => !keys.has(key) && !(keys.has(`${key}_one`) && keys.has(`${key}_other`)))).toEqual([]);
   });
 });

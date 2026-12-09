@@ -216,7 +216,8 @@ describe('a conversation opened inside MemorySmith (RN-CTX-001 to RN-CTX-004)', 
     const positions = order.map((part) => system.indexOf(part));
     expect(positions.every((p) => p >= 0)).toBe(true);
     expect([...positions].sort((a, b) => a - b)).toEqual(positions);
-    expect(events.find((e) => e.event === 'context')!.data['sections']).toHaveLength(7);
+    // The preamble, the server instructions, whoami, the notebook, its profile, working as it, the notebooks of the conversation, the project.
+    expect(events.find((e) => e.event === 'context')!.data['sections']).toHaveLength(8);
     expect(system).not.toContain('get_skill ok');
   });
 
@@ -235,6 +236,150 @@ describe('a conversation opened inside MemorySmith (RN-CTX-001 to RN-CTX-004)', 
     await send(w, id, 'Two');
     expect(mcp.calls.filter((c) => c.name === 'get_notebook_context')).toHaveLength(2);
     expect(JSON.stringify([...w.tables.data.items.values()])).not.toContain('GUIDANCE');
+  });
+});
+
+describe("a conversation's notebooks (RN-NBK-001 to RN-NBK-003)", () => {
+  const notebooks = JSON.stringify([
+    { notebookId: 'nb1', name: 'Main', ownership: 'own', noteCount: 3, tags: ['work'], personalTags: [] },
+    { notebookId: 'nb2', name: 'Reference', ownership: 'own', noteCount: 1, tags: [], personalTags: ['mine'] },
+    { notebookId: 'nb3', name: 'Shared', ownership: 'shared', access: 'reader', noteCount: 9, tags: [], personalTags: [] },
+  ]);
+  const contextOf = (args: unknown) => {
+    const id = (args as { notebook: string }).notebook;
+    return {
+      text: `GUIDANCE of ${id}\n\n1. **Decisions** \`FOLDER${id}0000000000\`: What was decided. (1 note, has TEMPLATE.md, notes ordered by name)\n2. **Loose** \`LOOSE${id}00000000000\`: Anything. (0 notes)`,
+      isError: false,
+    };
+  };
+  const mcpOf = () =>
+    new FakeMcp(
+      [
+        ...new FakeMcp().tools,
+        { name: 'read_note', description: 'Read', inputSchema: { type: 'object' }, readOnly: true },
+        { name: 'create_notebook', description: 'New', inputSchema: { type: 'object' }, readOnly: false },
+      ],
+      {
+        list_notebooks: () => ({ text: notebooks, isError: false }),
+        get_notebook_context: contextOf,
+        get_template: (args) => ({ text: `TEMPLATE of ${(args as { folder: string }).folder}`, isError: false }),
+        list_agent_profiles: (args) => ({ text: JSON.stringify([{ name: `Profile of ${(args as { notebook: string }).notebook}` }]), isError: false }),
+        get_agent_profile: (args) => ({ text: `ROLE ${(args as { name: string }).name}`, isError: false }),
+      },
+    );
+
+  it('lists the notebooks as cards: description, count, tags, and whether each may be the main one', async () => {
+    const w = await world({ mcp: mcpOf() });
+    const { notebooks: list } = (await (await w.as('/api/memorysmith/notebooks')).json()) as { notebooks: Record<string, unknown>[] };
+    expect(list.map((n) => [n['id'], n['access'], n['writable']])).toEqual([
+      ['nb1', 'own', true],
+      ['nb2', 'own', true],
+      ['nb3', 'reader', false],
+    ]);
+    expect(list[0]).toMatchObject({ name: 'Main', noteCount: 3, tags: ['work'] });
+    expect(list[1]).toMatchObject({ personalTags: ['mine'] });
+  });
+
+  it('chooses one main notebook and auxiliary ones in the settings, refusing a read-only main one', async () => {
+    const w = await world({ mcp: mcpOf() });
+    const id = await conversationIn(w);
+    const put = (json: Record<string, unknown>) => w.as(`/api/conversations/${id}`, { method: 'PUT', json });
+    expect((await put({ notebook: 'nb3' })).status).toBe(400);
+    expect((await put({ notebook: 'nb9' })).status).toBe(400);
+    const ok = await put({ notebook: 'nb1', readNotebooks: ['nb2', 'nb3', 'nb1'] });
+    expect(ok.status).toBe(200);
+    expect(((await ok.json()) as Body)['conversation']).toMatchObject({ notebook: 'nb1', readNotebooks: ['nb2', 'nb3'] });
+  });
+
+  it('reads the context, the templates and the profiles of every notebook, the main one first', async () => {
+    const mcp = mcpOf();
+    const model = new ScriptedModel([answer('ok')]);
+    const w = await world({ model, mcp });
+    const id = await conversationIn(w, { notebook: 'nb1', profile: 'Editor', readNotebooks: ['nb2'] });
+    await send(w, id, 'Hi');
+    const system = String(model.calls[0]!.system[0] && 'text' in model.calls[0]!.system[0] ? model.calls[0]!.system[0].text : '');
+    const order = ['GUIDANCE of nb1', 'TEMPLATE of FOLDERnb10000000000', 'ROLE Editor', 'GUIDANCE of nb2', 'TEMPLATE of FOLDERnb20000000000', 'ROLE Profile of nb2'];
+    const positions = order.map((part) => system.indexOf(part));
+    expect(positions.every((p) => p >= 0)).toBe(true);
+    expect([...positions].sort((a, b) => a - b)).toEqual(positions);
+    // Only the folders that have a template are read.
+    expect(mcp.calls.filter((c) => c.name === 'get_template')).toHaveLength(2);
+    expect(system).toContain('You also read the auxiliary notebooks nb2, which you never write in.');
+    // The gear shows the same context without a run, and stores none of it.
+    const { sections } = (await (await w.as(`/api/conversations/${id}/context`)).json()) as { sections: { notebook?: string; part?: string }[] };
+    expect(sections.filter((s) => s.notebook).map((s) => `${s.notebook}:${s.part}`)).toEqual(['nb1:context', 'nb1:templates', 'nb1:profile', 'nb2:context', 'nb2:templates', 'nb2:profiles']);
+    expect(JSON.stringify([...w.tables.data.items.values()])).not.toContain('GUIDANCE');
+  });
+
+  it('writes only in the main notebook, and reads only the notebooks of the conversation', async () => {
+    const mcp = mcpOf();
+    const model = new ScriptedModel([
+      toolUse('create_note', { notebook: 'nb2', title: 'A' }, 'w-aux'),
+      toolUse('read_note', { notebook: 'nb9' }, 'r-out'),
+      toolUse('create_notebook', { name: 'X' }, 'w-new'),
+      toolUse('begin_work', { kind: 'write-notes', description: 'x', notebooks: ['nb1'] }, 'w-main'),
+      toolUse('read_note', { notebook: 'nb2' }, 'r-aux'),
+      answer('done'),
+    ]);
+    const w = await world({ model, mcp });
+    const { events } = await send(w, await conversationIn(w, { notebook: 'nb1', readNotebooks: ['nb2'] }), 'Write');
+    const results = Object.fromEntries(events.filter((e) => e.event === 'tool_result').map((e) => [e.data['id'], e.data]));
+    expect(results['w-aux']).toMatchObject({ isError: true });
+    expect(String(results['w-aux']!['text'])).toContain('an auxiliary notebook, which it only reads');
+    expect(results['r-out']).toMatchObject({ isError: true });
+    expect(results['w-new']).toMatchObject({ isError: true });
+    expect(results['w-main']).toMatchObject({ isError: false });
+    expect(results['r-aux']).toMatchObject({ isError: false });
+    expect(mcp.calls.filter((c) => ['create_note', 'create_notebook'].includes(c.name))).toHaveLength(0);
+  });
+
+  it('holds no conversation without notebooks to any', async () => {
+    const mcp = mcpOf();
+    const w = await world({ model: new ScriptedModel([toolUse('create_note', { notebook: 'nb2' }), answer('ok')]), mcp });
+    await send(w, await conversationIn(w), 'Write');
+    expect(mcp.calls.filter((c) => c.name === 'create_note')).toHaveLength(1);
+  });
+});
+
+describe("a conversation's settings for Bedrock and its calls (RN-CHAT-005)", () => {
+  it('sends the temperature, the stop sequences and the output ceiling it keeps', async () => {
+    const model = new ScriptedModel([answer('ok')]);
+    const w = await world({ model });
+    const id = await conversationIn(w);
+    const put = (inference: unknown) => w.as(`/api/conversations/${id}`, { method: 'PUT', json: { inference } });
+    expect((await put({ temperature: 2 })).status).toBe(400);
+    expect((await put({ temperature: 0.5, topP: 0.9 })).status).toBe(400);
+    expect((await put({ stopSequences: ['a', 'b', 'c', 'd', 'e'] })).status).toBe(400);
+    expect((await put({ temperature: 0.2, maxTokens: 300, stopSequences: ['END'] })).status).toBe(200);
+    await send(w, id, 'Hi');
+    expect(model.calls[0]).toMatchObject({ temperature: 0.2, maxTokens: 300, stopSequences: ['END'] });
+    expect(model.calls[0]!.topP).toBeUndefined();
+  });
+
+  it('changes the model and the agent definition of the conversation, within the subscription', async () => {
+    const w = await world();
+    const id = await conversationIn(w);
+    const put = (json: unknown) => w.as(`/api/conversations/${id}`, { method: 'PUT', json });
+    expect((await put({ model: 'anthropic.claude-opus-5-5' })).status).toBe(403);
+    const changed = (await (await put({ model: 'amazon.nova-micro' })).json()) as Body;
+    expect(changed['conversation']!['model']).toBe('amazon.nova-micro');
+    const { agent } = (await (await w.as('/api/agents', { method: 'POST', json: { name: 'Lite', models: ['amazon.nova-lite'] } })).json()) as Body;
+    const under = (await (await put({ agentId: agent!['id'] })).json()) as Body;
+    expect(under['conversation']).toMatchObject({ agentId: agent!['id'], model: 'amazon.nova-lite' });
+  });
+
+  it('lists each call of the conversation with what was sent and what came back, without its text', async () => {
+    const model = new ScriptedModel([toolUse('create_note', {}), answer('Secret answer')]);
+    const w = await world({ model });
+    const id = await conversationIn(w);
+    const { events } = await send(w, id, 'Secret question');
+    expect(events.filter((e) => e.event === 'call')).toHaveLength(2);
+    const { calls } = (await (await w.as(`/api/conversations/${id}/calls`)).json()) as { calls: Record<string, Record<string, unknown>>[] };
+    expect(calls).toHaveLength(2);
+    expect(calls[0]!['detail']).toMatchObject({ stopReason: 'tool_use', messages: 1, tools: 8, guardrail: { id: 'guardrail-1', version: '1' } });
+    expect(calls[1]!['detail']).toMatchObject({ stopReason: 'end_turn', messages: 3 });
+    expect(calls[0]!['detail']!['sections']).toContain('MemorySmith: whoami');
+    expect(JSON.stringify(calls)).not.toMatch(/Secret/);
   });
 });
 

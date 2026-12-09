@@ -6,6 +6,7 @@
  */
 
 import type { AgentDefinition } from '../domain/agents.js';
+import type { InferenceSettings } from '../domain/notebooks.js';
 import { Keys, newId } from '../domain/keys.js';
 import { monthOf } from '../domain/usage.js';
 import type { Item, Table } from './table.js';
@@ -23,8 +24,12 @@ export interface Conversation {
   readonly title: string;
   readonly projectId: string | null;
   readonly agentId: string | null;
-  /** The MemorySmith notebook the conversation opens inside, by its identifier. */
+  /** The main MemorySmith notebook, which the conversation reads and writes, by its identifier. */
   readonly notebook: string | null;
+  /** The auxiliary notebooks, which it only reads; absent on a conversation kept before they existed. */
+  readonly readNotebooks?: readonly string[];
+  /** What it sends to Bedrock beside the messages; absent means the defaults. */
+  readonly inference?: InferenceSettings | null;
   /** The agent profile of that notebook it works as, when no agent definition names one. */
   readonly profile: string | null;
   readonly model: string;
@@ -84,6 +89,20 @@ export interface CallRecord {
   readonly cacheWriteTokens: number;
   readonly guardrailUnits: number;
   readonly costUsd: number;
+  /** What the call was, for the conversation's settings to show; never the text of the call. */
+  readonly detail?: CallDetail;
+}
+
+export interface CallDetail {
+  readonly stopReason: string;
+  readonly latencyMs: number;
+  readonly systemCharacters: number;
+  readonly sections: readonly string[];
+  readonly messages: number;
+  readonly tools: number;
+  readonly maxTokens: number;
+  readonly inference: InferenceSettings | null;
+  readonly guardrail: { readonly id: string; readonly version: string };
 }
 
 export interface UsageTotals {
@@ -264,6 +283,18 @@ export class SubscriptionData {
 
   async calls(month: string): Promise<CallRecord[]> {
     return (await this.table.query(this.keys.calls(month), '')).map((item) => strip<CallRecord>(item)!);
+  }
+
+  /** The calls of a conversation, from the month it started until the month of `until`. */
+  async callsOf(conversation: Conversation, until = new Date()): Promise<CallRecord[]> {
+    const months: string[] = [];
+    const start = new Date(`${monthOf(new Date(conversation.createdAt))}-01T00:00:00Z`);
+    for (let at = start; monthOf(at) <= monthOf(until) && months.length < 24; at = new Date(Date.UTC(at.getUTCFullYear(), at.getUTCMonth() + 1, 1))) {
+      months.push(monthOf(at));
+    }
+    const calls: CallRecord[] = [];
+    for (const month of months) calls.push(...(await this.calls(month)).filter((call) => call.conversationId === conversation.id));
+    return calls.sort((a, b) => (a.at < b.at ? -1 : 1));
   }
 
   /** Records one model call: in the month, in its model, in its conversation, and on its own line. */

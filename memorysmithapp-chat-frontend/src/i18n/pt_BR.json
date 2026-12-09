@@ -38,7 +38,17 @@
     "placeholder": "Escreva uma mensagem. Enter envia, Shift+Enter quebra a linha.",
     "stop": "Parar",
     "send": "Enviar",
-    "newInProject": "Nova conversa neste projeto"
+    "newInProject": "Nova conversa neste projeto",
+    "none": "Nenhuma conversa ainda.",
+    "draft": "Só é guardada na primeira mensagem.",
+    "messages_one": "{{count}} mensagem",
+    "messages_other": "{{count}} mensagens",
+    "emptyTitle": "Em que vamos trabalhar?",
+    "emptyHint": "Escreva uma mensagem para começar. Escolha os cadernos em que ela trabalha na engrenagem.",
+    "emptyWithNotebooks": "O assistente trabalha nos cadernos escolhidos na engrenagem.",
+    "chooseNotebooks": "Escolher cadernos",
+    "agentChipHint": "A definição de agente ou o modelo: mude na engrenagem",
+    "balance": "Saldo do mês: {{amount}}"
   },
   "project": {
     "plural": "Projetos",
@@ -122,5 +132,160 @@
     "output": "Tokens de saída",
     "cost": "Custo",
     "deleted": "(excluída)"
+  },
+  "chatTag": "Chat",
+  "signInButton": "Entrar",
+  "signInWith": "Com a sua conta do MemorySmith em {{host}}.",
+  "search": {
+    "label": "Buscar nas conversas",
+    "placeholder": "Buscar nas conversas…",
+    "none": "Nenhuma conversa corresponde."
+  },
+  "groups": {
+    "today": "Hoje",
+    "yesterday": "Ontem",
+    "week": "Últimos 7 dias",
+    "older": "Mais antigas"
+  },
+  "account": {
+    "open": "Sua conta",
+    "subscription": "Assinatura do chat",
+    "status": {
+      "active": "Assinatura ativa",
+      "trial": "Avaliação"
+    },
+    "models_one": "{{count}} modelo liberado",
+    "models_other": "{{count}} modelos liberados",
+    "renews": "Renova em {{date}}",
+    "theme": "Tema",
+    "themes": {
+      "light": "Claro",
+      "dark": "Escuro",
+      "system": "Sistema"
+    },
+    "language": "Idioma",
+    "profile": "Seu perfil no MemorySmith"
+  },
+  "gear": {
+    "open": "Configurações da conversa",
+    "close": "Fechar",
+    "title": "Configurações · {{title}}",
+    "tabs": {
+      "notebooks": "Cadernos",
+      "agent": "Agente e modelos",
+      "context": "Contexto",
+      "calls": "Chamadas",
+      "settings": "Configurações do Bedrock",
+      "events": "Eventos"
+    }
+  },
+  "notebooks": {
+    "title": "Os cadernos desta conversa",
+    "explain": "Um caderno principal, que o assistente lê e grava, e cadernos auxiliares, que ele só lê. A orientação, as pastas, os modelos de nota e os perfis de agente de todos entram no contexto de cada execução.",
+    "main": "Principal",
+    "auxiliary": "Auxiliares",
+    "anyProfile": "Nenhum perfil escolhido",
+    "fixedByAgent": "A definição de agente {{name}} fixa o caderno principal e o perfil dele.",
+    "search": "Buscar cadernos…",
+    "filterByTag": "Filtrar por tag",
+    "match": "Combinar",
+    "matchOf": {
+      "all": "Todas",
+      "any": "Qualquer"
+    },
+    "clear": "Limpar",
+    "none": "Nenhum caderno corresponde.",
+    "notes_one": "{{count}} nota",
+    "notes_other": "{{count}} notas",
+    "personalTag": "Tag só sua",
+    "readerOnly": "Compartilhado com você só para leitura: só pode ser auxiliar.",
+    "roles": {
+      "main": "Principal",
+      "read": "Auxiliar",
+      "none": "Não usar"
+    },
+    "access": {
+      "own": "seu",
+      "reader": "compartilhado para ler",
+      "content-editor": "compartilhado para editar notas",
+      "notebook-editor": "compartilhado para editar"
+    }
+  },
+  "agentTab": {
+    "title": "Definição de agente",
+    "explain": "Quem faz o quê nesta conversa. O prompt não escolhe modelo: a definição, ou o modelo escolhido aqui, decide.",
+    "none": "Nenhuma: um modelo só",
+    "manage": "Gerenciar definições de agente",
+    "subagents": "Subagentes",
+    "steps": "Passos",
+    "stepsValue": "até 25 chamadas ao modelo por resposta, 15 em cada subagente",
+    "rootModel": "Modelo do agente raiz",
+    "model": "Modelo",
+    "keep": "Usar estas configurações nas novas conversas",
+    "granted_one": "{{count}} modelo liberado na sua assinatura",
+    "granted_other": "{{count}} modelos liberados na sua assinatura",
+    "grantedExplain": "Preços por milhão de tokens, entrada e saída. O titular do MemorySmith Chat define quais modelos cada assinatura libera.",
+    "root": "Agente raiz",
+    "subagent": "Subagente",
+    "thisConversation": "Esta conversa"
+  },
+  "models": {
+    "documents": "Documentos",
+    "images": "Imagens",
+    "price": "US$ {{input}} / {{output}}",
+    "amazon_nova-micro": "Só texto, o mais barato: respostas curtas, classificação, extração.",
+    "amazon_nova-lite": "Barato e rápido, lê documentos e imagens: resumos e tarefas simples.",
+    "amazon_nova-pro": "Equilibrado: tarefas mais longas sobre documentos e imagens.",
+    "amazon_nova-2-lite": "Raciocínio a preço baixo: tarefas de vários passos com ferramentas.",
+    "openai_gpt-oss-120b": "Modelo de raciocínio de pesos abertos, só texto: análise e código a preço baixo.",
+    "anthropic_claude-haiku-4-5": "Rápido e capaz: execução de subtarefas, uso de ferramentas, rascunhos.",
+    "anthropic_claude-sonnet-5-5": "Forte em tudo: escrita, código e trabalho agêntico; um bom executor.",
+    "anthropic_claude-opus-5-5": "O mais capaz: planejamento, revisão e problemas difíceis; um bom orquestrador."
+  },
+  "contextTab": {
+    "draft": "O contexto é montado quando a conversa é guardada, na primeira mensagem.",
+    "reading": "Lendo o MemorySmith…",
+    "chat": "MemorySmith Chat",
+    "summary": "{{count}} seções · {{characters}} caracteres · ≈ {{tokens}} tokens, como a próxima execução começaria agora.",
+    "size": "{{characters}} caracteres · ≈ {{tokens}} tokens",
+    "parts": {
+      "context": "Orientação e pastas",
+      "templates": "Modelos de nota",
+      "profile": "Perfil de agente",
+      "profiles": "Perfis de agente, como referência"
+    }
+  },
+  "callsTab": {
+    "draft": "Nenhuma chamada ainda: a conversa começa na primeira mensagem.",
+    "none": "Nenhuma chamada ao modelo ainda.",
+    "summary": "{{count}} chamadas · {{cost}}",
+    "conversation": "conversa",
+    "subagent": "subagente {{name}}",
+    "sent": "O que foi enviado",
+    "back": "O que voltou",
+    "at": "Quando",
+    "system": "System",
+    "messages": "Mensagens",
+    "tools": "Ferramentas",
+    "defaults": "os padrões do modelo",
+    "latency": "Latência",
+    "cache": "Cache lido / gravado",
+    "guardrailUnits": "Unidades de texto do guardrail"
+  },
+  "bedrock": {
+    "title": "Configurações do Bedrock",
+    "explain": "O que esta conversa envia ao Converse além das mensagens. Vazio é o padrão do modelo.",
+    "modelDefault": "padrão do modelo",
+    "byQuota": "pela cota e pelo modelo",
+    "temperature": "0 a 1: menor é mais previsível.",
+    "topP": "Acima de 0, até 1. Defina ele ou a temperatura, não os dois.",
+    "maxTokens": "Um teto para cada resposta, abaixo do que a cota e o modelo definem.",
+    "stopSequences": "Uma por linha, no máximo 4: o modelo para ao escrever uma delas.",
+    "mandatory": "Obrigatório",
+    "guardrail": "Toda chamada leva o guardrail do ambiente; nenhuma chamada sai sem ele."
+  },
+  "eventsTab": {
+    "none": "Nenhum evento ainda: eles aparecem enquanto uma execução transmite.",
+    "explain": "Os eventos das execuções transmitidos desde que esta página abriu."
   }
 }

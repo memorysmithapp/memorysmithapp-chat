@@ -4,7 +4,22 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>MemorySmith Chat</title>
-  <meta name="theme-color" content="#0b1220">
+  <link rel="icon" type="image/png" sizes="192x192" href="/symbol-192.png">
+  <link rel="icon" type="image/png" sizes="48x48" href="/symbol-48.png">
+  <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
+  <link rel="icon" type="image/svg+xml" href="/symbol.svg">
+  <meta name="theme-color" content="#ffffff">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400&family=Space+Grotesk:wght@500;700&display=swap">
+  <script>
+    // The theme before the first paint, as the account menu keeps it: light, dark, or the system's.
+    (function () {
+      var choice = localStorage.getItem('chat.theme') || 'system';
+      var dark = choice === 'dark' || (choice === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
+      document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+    })();
+  </script>
 </head>
 <body>
   <div id="root"></div>

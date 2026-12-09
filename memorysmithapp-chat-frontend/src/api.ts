@@ -89,6 +89,8 @@ export interface CatalogEntry {
   readonly id: string;
   readonly name: string;
   readonly provider: string;
+  /** US$ per million tokens. */
+  readonly price?: { readonly input: number; readonly output: number; readonly cacheRead: number; readonly cacheWrite: number };
   readonly documents?: boolean;
   readonly images?: boolean;
 }
@@ -121,11 +123,86 @@ export interface Conversation {
   readonly projectId: string | null;
   readonly agentId: string | null;
   readonly notebook: string | null;
+  readonly readNotebooks?: readonly string[];
+  readonly inference?: Inference | null;
   readonly profile: string | null;
   readonly model: string;
   readonly costUsd: number;
   readonly messageCount: number;
+  readonly createdAt?: string;
   readonly updatedAt: string;
+}
+
+export interface Inference {
+  readonly temperature: number | null;
+  readonly topP: number | null;
+  readonly maxTokens: number | null;
+  readonly stopSequences: readonly string[];
+}
+
+/** What a conversation's settings change: its agent definition, model, notebooks and Bedrock settings. */
+export interface ConversationSettings {
+  readonly agentId: string | null;
+  readonly model: string;
+  readonly notebook: string | null;
+  readonly profile: string | null;
+  readonly readNotebooks: readonly string[];
+  readonly inference: Inference | null;
+}
+
+export const settingsOf = (c: Conversation): ConversationSettings => ({
+  agentId: c.agentId,
+  model: c.model,
+  notebook: c.notebook,
+  profile: c.profile,
+  readNotebooks: c.readNotebooks ?? [],
+  inference: c.inference ?? null,
+});
+
+export interface NotebookEntry {
+  readonly id: string;
+  readonly name: string;
+  readonly description: string;
+  readonly noteCount: number;
+  readonly ownership: 'own' | 'shared';
+  readonly owner: string | null;
+  readonly access: 'own' | 'reader' | 'content-editor' | 'notebook-editor';
+  readonly writable: boolean;
+  readonly tags: readonly string[];
+  readonly personalTags: readonly string[];
+}
+
+export interface ContextSection {
+  readonly source: 'chat' | 'memorysmith' | 'project' | 'policy';
+  readonly title: string;
+  readonly text: string;
+  readonly notebook?: string;
+  readonly part?: 'context' | 'templates' | 'profile' | 'profiles';
+}
+
+export interface CallRecord {
+  readonly id: string;
+  readonly at: string;
+  readonly model: string;
+  readonly agent: string | null;
+  readonly depth: number;
+  readonly inputTokens: number;
+  readonly outputTokens: number;
+  readonly cacheReadTokens: number;
+  readonly cacheWriteTokens: number;
+  readonly guardrailUnits: number;
+  readonly costUsd: number;
+  readonly detail?: {
+    readonly stopReason: string;
+    readonly latencyMs: number;
+    readonly systemCharacters: number;
+    readonly sections: readonly string[];
+    readonly messages: number;
+    readonly tools: number;
+    readonly maxTokens: number;
+    readonly inference: Inference | null;
+    readonly guardrail: { readonly id: string; readonly version: string };
+  };
 }
 
 export type Block =

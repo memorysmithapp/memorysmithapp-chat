@@ -16,6 +16,7 @@ import { attachmentTypeOf, MAX_READ_ATTACHMENTS, UPLOAD_SECONDS } from './domain
 import { CATALOG, modelOf } from './domain/catalog.js';
 import { newId } from './domain/keys.js';
 import { admissionOf, mayUse, type Subscription } from './domain/subscription.js';
+import { inferenceOf, MAX_READ_NOTEBOOKS } from './domain/notebooks.js';
 import { monthOf, renewalOf } from './domain/usage.js';
 import { authorizeUrlOf, clientMetadataOf, hashOf, newSecret, type TokenEndpoint } from './auth/client.js';
 import { SESSION_SECONDS, SIGN_IN_SECONDS, type Sessions } from './auth/sessions.js';
@@ -26,6 +27,7 @@ import type { Attachment, Conversation, Project, SubscriptionData } from './stor
 import type { Objects } from './store/objects.js';
 import type { Subscriptions } from './store/subscriptions.js';
 import { run, type RunEvent } from './run/loop.js';
+import { contextOf } from './run/context.js';
 import type { Settings } from './settings.js';
 
 /** The header every answer carries, so a client can tell which version answered. */
@@ -69,6 +71,10 @@ const jsonOf = async (c: Context): Promise<Record<string, unknown>> => {
   }
 };
 
+/** The identifiers of a list of notebooks a request sends, each once. */
+const notebookListOf = (value: unknown): string[] =>
+  Array.isArray(value) ? [...new Set(value.filter((v): v is string => typeof v === 'string').map((v) => v.trim().slice(0, 64)).filter(Boolean))] : [];
+
 const text = (value: unknown, max: number): string => (typeof value === 'string' ? value.trim().slice(0, max) : '');
 
 /** Reads a JSON list a MemorySmith tool answered with, keeping objects only. */
@@ -81,6 +87,46 @@ const listOf = (raw: string): Record<string, unknown>[] => {
     return [];
   }
 };
+
+/** A notebook as the conversation's settings show it, from what `list_notebooks` answers. */
+export interface NotebookEntry {
+  readonly id: string;
+  readonly name: string;
+  readonly description: string;
+  readonly noteCount: number;
+  readonly ownership: 'own' | 'shared';
+  readonly owner: string | null;
+  readonly access: 'own' | 'reader' | 'content-editor' | 'notebook-editor';
+  /** Whether it may be a conversation's main notebook: a notebook shared as `reader` writes nothing. */
+  readonly writable: boolean;
+  readonly tags: string[];
+  readonly personalTags: string[];
+}
+
+const strings = (value: unknown): string[] => (Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : []);
+
+export function notebooksOf(raw: string): NotebookEntry[] {
+  return listOf(raw)
+    .map((n): NotebookEntry => {
+      const ownership = n['ownership'] === 'shared' ? 'shared' : 'own';
+      const granted = String(n['access'] ?? '');
+      const access = ownership === 'own' ? 'own' : granted === 'notebook-editor' || granted === 'content-editor' ? granted : 'reader';
+      const owner = n['owner'];
+      return {
+        id: String(n['notebookId'] ?? n['id'] ?? ''),
+        name: String(n['name'] ?? ''),
+        description: String(n['description'] ?? ''),
+        noteCount: Number(n['noteCount'] ?? 0),
+        ownership,
+        owner: typeof owner === 'string' ? owner : typeof owner === 'object' && owner !== null ? String((owner as Record<string, unknown>)['email'] ?? (owner as Record<string, unknown>)['name'] ?? '') || null : null,
+        access,
+        writable: access !== 'reader',
+        tags: strings(n['tags']),
+        personalTags: strings(n['personalTags']),
+      };
+    })
+    .filter((n) => n.id);
+}
 
 export function appOf(settings: Settings, deps: Deps): Hono<Env> {
   const app = new Hono<Env>().basePath('/api');
@@ -243,6 +289,25 @@ export function appOf(settings: Settings, deps: Deps): Hono<Env> {
     await next();
   });
 
+  /** Whether the person reaches the notebooks a conversation names, and may write in its main one; null when they do. */
+  const notebooksRefused = async (
+    accessToken: string,
+    main: string | null,
+    read: readonly string[],
+  ): Promise<{ body: { error: string; message: string }; status: 400 | 502 } | null> => {
+    if (!main && read.length === 0) return null;
+    const session = await deps.mcp.open(accessToken);
+    const outcome = await session.call('list_notebooks', {});
+    if (outcome.isError) return { body: { error: 'memorysmith', message: outcome.text }, status: 502 };
+    const reached = new Map(notebooksOf(outcome.text).map((n) => [n.id, n]));
+    const missing = [...(main ? [main] : []), ...read].find((id) => !reached.has(id));
+    if (missing) return { body: { error: 'invalid', message: `You do not reach the notebook ${missing} in MemorySmith.` }, status: 400 };
+    if (main && !reached.get(main)!.writable) {
+      return { body: { error: 'invalid', message: `The notebook ${reached.get(main)!.name} is shared with you to read only: it can only be an auxiliary notebook.` }, status: 400 };
+    }
+    return null;
+  };
+
   admitted.get('/models', (c) => {
     const subscription = c.get('subscription');
     return c.json({ models: CATALOG.filter((model) => mayUse(subscription, model.id)).map(({ id, name, provider }) => ({ id, name, provider })) });
@@ -254,9 +319,7 @@ export function appOf(settings: Settings, deps: Deps): Hono<Env> {
     const session = await deps.mcp.open(c.get('accessToken'));
     const outcome = await session.call('list_notebooks', {});
     if (outcome.isError) return c.json({ error: 'memorysmith', message: outcome.text }, 502);
-    return c.json({
-      notebooks: listOf(outcome.text).map((n) => ({ id: String(n['notebookId'] ?? n['id'] ?? ''), name: String(n['name'] ?? '') })).filter((n) => n.id),
-    });
+    return c.json({ notebooks: notebooksOf(outcome.text) });
   });
 
   admitted.get('/memorysmith/notebooks/:notebook/profiles', async (c) => {
@@ -342,13 +405,22 @@ export function appOf(settings: Settings, deps: Deps): Hono<Env> {
     if (!mayUse(subscription, model) || (agent && !agent.models.includes(model))) {
       return c.json({ error: 'model_not_allowed', message: `The model ${model} is not allowed here.` }, 403);
     }
+    const notebook = agent?.profile?.notebook ?? (text(body['notebook'], 64) || null);
+    const readNotebooks = notebookListOf(body['readNotebooks']).filter((id) => id !== notebook);
+    if (readNotebooks.length > MAX_READ_NOTEBOOKS) return c.json({ error: 'invalid', message: `A conversation reads at most ${MAX_READ_NOTEBOOKS} auxiliary notebooks.` }, 400);
+    const inference = inferenceOf(body['inference']);
+    if (!inference.ok) return c.json({ error: 'invalid', message: inference.reason }, 400);
+    const refused = await notebooksRefused(c.get('accessToken'), agent?.profile ? null : notebook, readNotebooks);
+    if (refused) return c.json(refused.body, refused.status);
     const at = new Date().toISOString();
     const conversation: Conversation = {
       id: newId(),
       title: text(body['title'], 120) || 'New conversation',
       projectId,
       agentId,
-      notebook: agent?.profile?.notebook ?? (text(body['notebook'], 64) || null),
+      notebook,
+      readNotebooks,
+      inference: inference.settings,
       profile: agent?.profile?.name ?? (text(body['profile'], 120) || null),
       model,
       messageCount: 0,
@@ -373,9 +445,84 @@ export function appOf(settings: Settings, deps: Deps): Hono<Env> {
     const conversation = await data.conversation(c.req.param('id'));
     if (!conversation) return c.json({ error: 'not_found' }, 404);
     const body = await jsonOf(c);
-    const next = { ...conversation, title: text(body['title'], 120) || conversation.title, updatedAt: new Date().toISOString() };
+    const subscription = c.get('subscription');
+    let next: Conversation = { ...conversation, title: text(body['title'], 120) || conversation.title, updatedAt: new Date().toISOString() };
+
+    // The settings of the gear (RN-CHAT-001, RN-NBK-001, RN-CHAT-005): each one changes only when the body names it.
+    if ('agentId' in body) {
+      const agentId = text(body['agentId'], 64) || null;
+      const agent = agentId ? await data.agent(agentId) : undefined;
+      if (agentId && !agent) return c.json({ error: 'not_found', message: 'There is no such agent definition.' }, 404);
+      next = { ...next, agentId, ...(agent?.profile ? { notebook: agent.profile.notebook, profile: agent.profile.name } : {}) };
+      if (agent && !agent.models.includes(next.model)) next = { ...next, model: agent.models.find((m) => mayUse(subscription, m)) ?? next.model };
+    }
+    if ('model' in body) next = { ...next, model: text(body['model'], 100) };
+    const agent = next.agentId ? await data.agent(next.agentId) : undefined;
+    if (!mayUse(subscription, next.model) || (agent && !agent.models.includes(next.model))) {
+      return c.json({ error: 'model_not_allowed', message: `The model ${next.model} is not allowed here.` }, 403);
+    }
+    const notebookChanged = 'notebook' in body && !agent?.profile;
+    if (notebookChanged) {
+      const notebook = text(body['notebook'], 64) || null;
+      next = { ...next, notebook, ...(notebook !== conversation.notebook ? { profile: null } : {}) };
+    }
+    if ('profile' in body && !agent?.profile) next = { ...next, profile: text(body['profile'], 120) || null };
+    if ('readNotebooks' in body || notebookChanged) {
+      const readNotebooks = ('readNotebooks' in body ? notebookListOf(body['readNotebooks']) : [...(next.readNotebooks ?? [])]).filter((id) => id !== next.notebook);
+      if (readNotebooks.length > MAX_READ_NOTEBOOKS) return c.json({ error: 'invalid', message: `A conversation reads at most ${MAX_READ_NOTEBOOKS} auxiliary notebooks.` }, 400);
+      next = { ...next, readNotebooks };
+    }
+    if ('inference' in body) {
+      const inference = inferenceOf(body['inference']);
+      if (!inference.ok) return c.json({ error: 'invalid', message: inference.reason }, 400);
+      next = { ...next, inference: inference.settings };
+    }
+    const added = (next.readNotebooks ?? []).filter((id) => !(conversation.readNotebooks ?? []).includes(id));
+    const mainChanged = notebookChanged && next.notebook !== conversation.notebook ? next.notebook : null;
+    if (mainChanged || added.length > 0) {
+      const refused = await notebooksRefused(c.get('accessToken'), mainChanged, added);
+      if (refused) return c.json(refused.body, refused.status);
+    }
     await data.putConversation(next);
     return c.json({ conversation: next });
+  });
+
+  /** The model calls of a conversation, as the gear shows them: what was sent and what came back, without their text. */
+  admitted.get('/conversations/:id/calls', async (c) => {
+    const data = c.get('data');
+    const conversation = await data.conversation(c.req.param('id'));
+    if (!conversation) return c.json({ error: 'not_found' }, 404);
+    return c.json({ calls: await data.callsOf(conversation) });
+  });
+
+  /** The context a run of the conversation would start with now, read from MemorySmith and kept nowhere (RN-CTX-002). */
+  admitted.get('/conversations/:id/context', async (c) => {
+    const data = c.get('data');
+    const conversation = await data.conversation(c.req.param('id'));
+    if (!conversation) return c.json({ error: 'not_found' }, 404);
+    const agent = conversation.agentId ? ((await data.agent(conversation.agentId)) ?? null) : null;
+    const model = modelOf(conversation.model);
+    if (!model) return c.json({ error: 'model_not_allowed', message: `The model ${conversation.model} is not in the catalog.` }, 409);
+    const project = conversation.projectId ? await data.project(conversation.projectId) : undefined;
+    try {
+      const session = await deps.mcp.open(c.get('accessToken'));
+      const sections = await contextOf({
+        session,
+        environment: settings.environment,
+        email: c.get('identity').email,
+        model,
+        notebook: agent?.profile?.notebook ?? conversation.notebook,
+        readNotebooks: conversation.readNotebooks ?? [],
+        profile: agent?.profile?.name ?? conversation.profile,
+        projectInstructions: project?.instructions ?? null,
+        agent,
+        today: new Date().toISOString().slice(0, 10),
+        attachmentNote: null,
+      });
+      return c.json({ sections, tools: session.tools.map(({ name, readOnly }) => ({ name, readOnly })) });
+    } catch (error) {
+      return c.json({ error: 'memorysmith', message: error instanceof Error ? error.message : 'MemorySmith did not answer.' }, 502);
+    }
   });
 
   admitted.delete('/conversations/:id', async (c) => {
@@ -449,6 +596,7 @@ export function appOf(settings: Settings, deps: Deps): Hono<Env> {
             model,
             text: message,
             modelProfiles: settings.modelProfiles,
+            guardrail: { id: settings.guardrailId, version: settings.guardrailVersion },
           },
           {
             model: deps.model,

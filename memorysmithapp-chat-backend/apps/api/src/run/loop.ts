@@ -12,11 +12,12 @@
 import { delegationOf, toolAllowed, type AgentDefinition, type SubagentPolicy } from '../domain/agents.js';
 import { costOf, modelOf, type CatalogModel } from '../domain/catalog.js';
 import { mayUse, type Subscription } from '../domain/subscription.js';
+import { outOfScope, scopeOf } from '../domain/notebooks.js';
 import { allowanceOf, dollars, monthOf, renewalOf } from '../domain/usage.js';
 import type { ContentBlock, Message, Model, SystemContentBlock, Tool } from '../bedrock/model.js';
 import { MODEL_ERROR_MESSAGES, modelErrorOf } from '../bedrock/model.js';
 import type { McpSession, McpTool } from '../mcp/client.js';
-import type { Attachment, Conversation, StoredBlock, StoredMessage, SubscriptionData } from '../store/data.js';
+import type { Attachment, CallRecord, Conversation, StoredBlock, StoredMessage, SubscriptionData } from '../store/data.js';
 import { contextOf, NOT_KEPT, NOT_KEPT_TEXT, systemTextOf, type ContextSection } from './context.js';
 
 export type RunEvent =
@@ -26,6 +27,7 @@ export type RunEvent =
   | { type: 'tool_result'; id: string; text: string; isError: boolean; depth: number; delegation: string | null }
   | { type: 'delegation'; id: string; agent: string; model: string; task: string; depth: number }
   | { type: 'usage'; model: string; inputTokens: number; outputTokens: number; costUsd: number; depth: number; delegation: string | null }
+  | { type: 'call'; call: CallRecord; depth: number; delegation: string | null }
   | { type: 'guardrail'; message: string; depth: number; delegation: string | null }
   | { type: 'error'; code: string; message: string; depth: number; delegation: string | null };
 
@@ -46,6 +48,8 @@ export interface RunInput {
   readonly model: string;
   readonly text: string;
   readonly modelProfiles: Readonly<Record<string, string>>;
+  /** The guardrail every call carries (INV-10), named in what a call records. */
+  readonly guardrail: { readonly id: string; readonly version: string };
 }
 
 export interface RunDeps {
@@ -160,6 +164,8 @@ interface Level {
   readonly agent: AgentDefinition | null;
   readonly model: CatalogModel;
   readonly system: string;
+  /** The titles of the sections the system was assembled from. */
+  readonly sections: readonly string[];
   readonly messages: Message[];
   readonly tools: Tool[];
   readonly maxSteps: number;
@@ -174,6 +180,9 @@ export async function run(input: RunInput, deps: RunDeps): Promise<RunOutcome> {
   const budget: Budget = { delegated: 0, spent: 0 };
   const rootPolicy: SubagentPolicy | null = input.agent?.subagents ?? null;
   let conversation = input.conversation;
+  // The notebooks of the conversation hold every level of the run, its subagents included (RN-NBK-003).
+  const scope = scopeOf({ notebook: input.agent?.profile?.notebook ?? input.conversation.notebook, readNotebooks: input.conversation.readNotebooks });
+  const inference = input.conversation.inference ?? null;
 
   /** The failure of the conversation's own level, kept after the person's message (RN-CHAT-004). */
   let failure: { code: string; message: string } | null = null;
@@ -253,9 +262,20 @@ export async function run(input: RunInput, deps: RunDeps): Promise<RunOutcome> {
         emitError('model_unavailable', MODEL_ERROR_MESSAGES.model_unavailable, level.depth, level.delegation);
         return { text: lastText, reason: 'error' };
       }
+      const maxTokens = Math.min(allowance.maxTokens, inference?.maxTokens ?? Number.POSITIVE_INFINITY);
+      const startedAt = Date.now();
       try {
         for await (const event of deps.model.stream(
-          { modelId, system: systemBlocks, messages, tools: level.tools, maxTokens: allowance.maxTokens },
+          {
+            modelId,
+            system: systemBlocks,
+            messages,
+            tools: level.tools,
+            maxTokens,
+            ...(inference?.temperature != null ? { temperature: inference.temperature } : {}),
+            ...(inference?.topP != null ? { topP: inference.topP } : {}),
+            ...(inference?.stopSequences.length ? { stopSequences: inference.stopSequences } : {}),
+          },
           deps.signal,
         )) {
           if (event.type === 'text') {
@@ -267,7 +287,7 @@ export async function run(input: RunInput, deps: RunDeps): Promise<RunOutcome> {
             stopReason = event.reason;
           } else if (event.type === 'usage') {
             const costUsd = costOf(level.model, event.usage, event.guardrailUnits);
-            await deps.data.recordCall({
+            const record = await deps.data.recordCall({
               model: level.model.id,
               conversationId: conversation.id,
               projectId: conversation.projectId,
@@ -276,10 +296,22 @@ export async function run(input: RunInput, deps: RunDeps): Promise<RunOutcome> {
               ...event.usage,
               guardrailUnits: event.guardrailUnits,
               costUsd,
+              detail: {
+                stopReason,
+                latencyMs: Date.now() - startedAt,
+                systemCharacters: level.system.length,
+                sections: level.sections,
+                messages: messages.length,
+                tools: level.tools.length,
+                maxTokens,
+                inference,
+                guardrail: input.guardrail,
+              },
             });
             budget.spent += costUsd;
             if (level.depth > 0) budget.delegated += costUsd;
             deps.emit({ type: 'usage', model: level.model.id, inputTokens: event.usage.inputTokens, outputTokens: event.usage.outputTokens, costUsd, ...ev });
+            deps.emit({ type: 'call', call: record, ...ev });
           }
         }
       } catch (error) {
@@ -359,6 +391,12 @@ export async function run(input: RunInput, deps: RunDeps): Promise<RunOutcome> {
         deps.emit({ type: 'tool_result', id: use.toolUseId, text, isError: true, ...ev });
         return resultOf(use.toolUseId, text, true);
       }
+      const tool = deps.session.tools.find((t) => t.name === use.name);
+      const outside = outOfScope(scope, { name: use.name, readOnly: tool?.readOnly ?? false }, input);
+      if (outside) {
+        deps.emit({ type: 'tool_result', id: use.toolUseId, text: outside, isError: true, ...ev });
+        return resultOf(use.toolUseId, outside, true);
+      }
       const outcome = await deps.session.call(use.name, input, deps.signal);
       deps.emit({ type: 'tool_result', id: use.toolUseId, text: outcome.text, isError: outcome.isError, ...ev });
       return resultOf(use.toolUseId, outcome.text, outcome.isError, !NOT_KEPT.has(use.name));
@@ -419,6 +457,7 @@ export async function run(input: RunInput, deps: RunDeps): Promise<RunOutcome> {
       agent: target!,
       model: targetModel,
       system: systemTextOf(sections),
+      sections: sections.map((section) => section.title),
       messages: [{ role: 'user', content: [{ text: task }] }],
       tools: [...toolsOf(deps.session.tools, target!), ...(canDelegate ? [delegateToolOf(target!, input.agents)] : [])],
       maxSteps: SUBAGENT_MAX_STEPS,
@@ -451,6 +490,7 @@ export async function run(input: RunInput, deps: RunDeps): Promise<RunOutcome> {
       email: input.email,
       model,
       notebook,
+      readNotebooks: conversation.readNotebooks ?? [],
       profile: conversationProfile,
       projectInstructions: input.projectInstructions,
       agent: input.agent,
@@ -486,6 +526,7 @@ export async function run(input: RunInput, deps: RunDeps): Promise<RunOutcome> {
     agent: input.agent,
     model,
     system: systemTextOf(sections),
+    sections: sections.map((section) => section.title),
     messages,
     tools,
     maxSteps: MAX_STEPS,

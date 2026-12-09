@@ -87,14 +87,14 @@ export class FakeMcp implements Mcp {
   readonly tokens: string[] = [];
   constructor(
     readonly tools: McpTool[] = [
-      { name: 'whoami', description: 'Who', inputSchema: { type: 'object' } },
-      { name: 'get_notebook_context', description: 'Context', inputSchema: { type: 'object' } },
-      { name: 'get_agent_profile', description: 'Profile', inputSchema: { type: 'object' } },
-      { name: 'begin_work', description: 'Begin', inputSchema: { type: 'object' } },
-      { name: 'create_note', description: 'Create', inputSchema: { type: 'object' } },
-      { name: 'get_skill', description: 'Skill', inputSchema: { type: 'object' } },
-      { name: 'list_notebooks', description: 'List', inputSchema: { type: 'object' } },
-      { name: 'list_agent_profiles', description: 'Profiles', inputSchema: { type: 'object' } },
+      { name: 'whoami', description: 'Who', inputSchema: { type: 'object' }, readOnly: true },
+      { name: 'get_notebook_context', description: 'Context', inputSchema: { type: 'object' }, readOnly: true },
+      { name: 'get_agent_profile', description: 'Profile', inputSchema: { type: 'object' }, readOnly: true },
+      { name: 'begin_work', description: 'Begin', inputSchema: { type: 'object' }, readOnly: false },
+      { name: 'create_note', description: 'Create', inputSchema: { type: 'object' }, readOnly: false },
+      { name: 'get_skill', description: 'Skill', inputSchema: { type: 'object' }, readOnly: true },
+      { name: 'list_notebooks', description: 'List', inputSchema: { type: 'object' }, readOnly: true },
+      { name: 'list_agent_profiles', description: 'Profiles', inputSchema: { type: 'object' }, readOnly: true },
     ],
     readonly answers: Record<string, (args: unknown) => ToolOutcome | Promise<ToolOutcome>> = {},
   ) {}

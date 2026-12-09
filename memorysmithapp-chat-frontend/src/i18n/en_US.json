@@ -38,7 +38,17 @@
     "placeholder": "Write a message. Enter sends, Shift+Enter breaks the line.",
     "stop": "Stop",
     "send": "Send",
-    "newInProject": "New conversation in this project"
+    "newInProject": "New conversation in this project",
+    "none": "No conversation yet.",
+    "draft": "Not kept until its first message.",
+    "messages_one": "{{count}} message",
+    "messages_other": "{{count}} messages",
+    "emptyTitle": "What shall we work on?",
+    "emptyHint": "Write a message to start. Choose the notebooks it works in with the gear.",
+    "emptyWithNotebooks": "The assistant works in the notebooks chosen in the gear.",
+    "chooseNotebooks": "Choose notebooks",
+    "agentChipHint": "The agent definition or model: change it in the gear",
+    "balance": "Month's balance: {{amount}}"
   },
   "project": {
     "plural": "Projects",
@@ -122,5 +132,160 @@
     "output": "Output tokens",
     "cost": "Cost",
     "deleted": "(deleted)"
+  },
+  "chatTag": "Chat",
+  "signInButton": "Sign in",
+  "signInWith": "With your MemorySmith account at {{host}}.",
+  "search": {
+    "label": "Search the conversations",
+    "placeholder": "Search the conversations…",
+    "none": "No conversation matches."
+  },
+  "groups": {
+    "today": "Today",
+    "yesterday": "Yesterday",
+    "week": "Last 7 days",
+    "older": "Older"
+  },
+  "account": {
+    "open": "Your account",
+    "subscription": "Chat subscription",
+    "status": {
+      "active": "Active subscription",
+      "trial": "Trial"
+    },
+    "models_one": "{{count}} model granted",
+    "models_other": "{{count}} models granted",
+    "renews": "Renews on {{date}}",
+    "theme": "Theme",
+    "themes": {
+      "light": "Light",
+      "dark": "Dark",
+      "system": "System"
+    },
+    "language": "Language",
+    "profile": "Your MemorySmith profile"
+  },
+  "gear": {
+    "open": "Conversation settings",
+    "close": "Close",
+    "title": "Settings · {{title}}",
+    "tabs": {
+      "notebooks": "Notebooks",
+      "agent": "Agent and models",
+      "context": "Context",
+      "calls": "Calls",
+      "settings": "Bedrock settings",
+      "events": "Events"
+    }
+  },
+  "notebooks": {
+    "title": "The notebooks of this conversation",
+    "explain": "One main notebook, which the assistant reads and writes, and any auxiliary notebooks, which it only reads. Their guidance, folders, note templates and agent profiles go into the context of every run.",
+    "main": "Main",
+    "auxiliary": "Auxiliary",
+    "anyProfile": "No profile chosen",
+    "fixedByAgent": "The agent definition {{name}} sets the main notebook and its profile.",
+    "search": "Search notebooks…",
+    "filterByTag": "Filter by tag",
+    "match": "Match",
+    "matchOf": {
+      "all": "All",
+      "any": "Any"
+    },
+    "clear": "Clear",
+    "none": "No notebook matches.",
+    "notes_one": "{{count}} note",
+    "notes_other": "{{count}} notes",
+    "personalTag": "Your own tag",
+    "readerOnly": "Shared with you to read only: it can only be auxiliary.",
+    "roles": {
+      "main": "Main",
+      "read": "Auxiliary",
+      "none": "Not used"
+    },
+    "access": {
+      "own": "yours",
+      "reader": "shared to read",
+      "content-editor": "shared to edit notes",
+      "notebook-editor": "shared to edit"
+    }
+  },
+  "agentTab": {
+    "title": "Agent definition",
+    "explain": "Who does what in this conversation. The composer does not choose a model: the definition, or the model chosen here, does.",
+    "none": "None: one model",
+    "manage": "Manage agent definitions",
+    "subagents": "Subagents",
+    "steps": "Steps",
+    "stepsValue": "up to 25 model calls per answer, 15 in each subagent",
+    "rootModel": "Model of the root agent",
+    "model": "Model",
+    "keep": "Use these settings in new conversations",
+    "granted_one": "{{count}} model your subscription grants",
+    "granted_other": "{{count}} models your subscription grants",
+    "grantedExplain": "Prices per million tokens, input and output. The owner of MemorySmith Chat chooses which models a subscription grants.",
+    "root": "Root agent",
+    "subagent": "Subagent",
+    "thisConversation": "This conversation"
+  },
+  "models": {
+    "documents": "Documents",
+    "images": "Images",
+    "price": "US$ {{input}} / {{output}}",
+    "amazon_nova-micro": "Text only, the cheapest: short answers, classification, extraction.",
+    "amazon_nova-lite": "Cheap and fast, reads documents and images: summaries and simple tasks.",
+    "amazon_nova-pro": "Balanced: longer tasks over documents and images.",
+    "amazon_nova-2-lite": "Reasoning at a low price: multi-step tasks with tools.",
+    "openai_gpt-oss-120b": "Open-weight reasoning model, text only: analysis and code at a low price.",
+    "anthropic_claude-haiku-4-5": "Fast and capable: executing subtasks, tool use, drafts.",
+    "anthropic_claude-sonnet-5-5": "Strong all-rounder: writing, code and agentic work; a good executor.",
+    "anthropic_claude-opus-5-5": "The most capable: planning, review and hard problems; a good orchestrator."
+  },
+  "contextTab": {
+    "draft": "The context is assembled when the conversation is kept, at its first message.",
+    "reading": "Reading MemorySmith…",
+    "chat": "MemorySmith Chat",
+    "summary": "{{count}} sections · {{characters}} characters · ≈ {{tokens}} tokens, as the next run would start now.",
+    "size": "{{characters}} characters · ≈ {{tokens}} tokens",
+    "parts": {
+      "context": "Guidance and folders",
+      "templates": "Note templates",
+      "profile": "Agent profile",
+      "profiles": "Agent profiles, as reference"
+    }
+  },
+  "callsTab": {
+    "draft": "No call yet: the conversation starts at its first message.",
+    "none": "No model call yet.",
+    "summary": "{{count}} calls · {{cost}}",
+    "conversation": "conversation",
+    "subagent": "subagent {{name}}",
+    "sent": "What was sent",
+    "back": "What came back",
+    "at": "When",
+    "system": "System",
+    "messages": "Messages",
+    "tools": "Tools",
+    "defaults": "the model's defaults",
+    "latency": "Latency",
+    "cache": "Cache read / written",
+    "guardrailUnits": "Guardrail text units"
+  },
+  "bedrock": {
+    "title": "Bedrock settings",
+    "explain": "What this conversation sends to Converse beside its messages. Empty means the model's default.",
+    "modelDefault": "model default",
+    "byQuota": "by the quota and the model",
+    "temperature": "0 to 1: lower is more predictable.",
+    "topP": "Above 0, up to 1. Set it or the temperature, not both.",
+    "maxTokens": "A ceiling for each answer, under the one the quota and the model set.",
+    "stopSequences": "One per line, at most 4: the model stops when it writes one.",
+    "mandatory": "Mandatory",
+    "guardrail": "Every call carries the guardrail of the environment; no call goes without it."
+  },
+  "eventsTab": {
+    "none": "No event yet: they appear as a run streams.",
+    "explain": "The events of the runs streamed since this page opened."
   }
 }

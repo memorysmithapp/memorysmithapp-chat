@@ -9,6 +9,8 @@ export interface McpTool {
   readonly name: string;
   readonly description: string;
   readonly inputSchema: Record<string, unknown>;
+  /** What the server declares in `annotations.readOnlyHint`: a tool not declared read-only writes. */
+  readonly readOnly: boolean;
 }
 
 export interface ToolOutcome {
@@ -103,6 +105,7 @@ export function mcpOf(memorysmithMcp: string, fetchImpl: typeof fetch = fetch): 
             name: String(tool['name']),
             description: String(tool['description'] ?? ''),
             inputSchema: (tool['inputSchema'] as Record<string, unknown>) ?? { type: 'object', properties: {} },
+            readOnly: (tool['annotations'] as Record<string, unknown> | undefined)?.['readOnlyHint'] === true,
           });
         }
         cursor = typeof result['nextCursor'] === 'string' ? result['nextCursor'] : undefined;

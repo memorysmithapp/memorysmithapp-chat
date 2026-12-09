@@ -29,6 +29,10 @@ export interface ModelCall {
   readonly messages: Message[];
   readonly tools: Tool[];
   readonly maxTokens: number;
+  /** The conversation's own settings, sent beside the ceiling of output tokens (RN-CHAT-005). */
+  readonly temperature?: number;
+  readonly topP?: number;
+  readonly stopSequences?: readonly string[];
 }
 
 export type ModelEvent =
@@ -106,7 +110,12 @@ export function bedrockModelOf(guardrail: Guardrail, client = new BedrockRuntime
             system: call.system,
             messages: call.messages,
             ...(call.tools.length > 0 ? { toolConfig: { tools: call.tools } } : {}),
-            inferenceConfig: { maxTokens: call.maxTokens },
+            inferenceConfig: {
+              maxTokens: call.maxTokens,
+              ...(call.temperature !== undefined ? { temperature: call.temperature } : {}),
+              ...(call.topP !== undefined ? { topP: call.topP } : {}),
+              ...(call.stopSequences?.length ? { stopSequences: [...call.stopSequences] } : {}),
+            },
             guardrailConfig: {
               guardrailIdentifier: guardrail.id,
               guardrailVersion: guardrail.version,
