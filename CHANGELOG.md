@@ -16,7 +16,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - The MemorySmith tools offered to the model from the server's list at every run, each call shown collapsed with its arguments and result, and a run the person can stop; ADR-009 (#10).
 - Conversations opened inside a notebook and an agent profile, the system prompt assembled from MemorySmith at every run and shown to the person, nothing of MemorySmith kept (#11).
 - The guardrail of each environment on every model call, INV-10, an intervention shown as such; ADR-010 (#12).
-- The metering of every call and its estimated cost, the usage quota held before a call with the date it renews, and the usage of a month per model and per conversation (#13).
+- The metering of every call and its estimated cost, the usage quota held before a call with the date it renews, and the usage of a month per model and per conversation; the estimate compared once with Cost Explorer on staging, recorded in ADR-011 (#13).
 - Agent definitions whose models, tools and budget the chat enforces, the policy shown in the conversation; ADR-012 (#14).
 - Subagents through the tool `delegate_to_agent`, within the depth, concurrency and budget of the root policy and the subscription, each delegation shown with its model and cost; ADR-013 (#15).
 - A conversation's notebooks: one main notebook it reads and writes and up to eight auxiliary ones it only reads, chosen on MemorySmith's notebook cards with its tag filter; a run reads the context, the note templates and the agent profiles of every one of them, and the chat refuses a tool call outside them and a write outside the main one, by the `readOnlyHint` the server declares; the rules `RN-NBK-001` to `RN-NBK-003`; ADR-015 (#19, #21).
