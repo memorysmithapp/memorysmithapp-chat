@@ -81,6 +81,8 @@ export interface Attachment {
   readonly createdAt: string;
   /** Until when a pending upload holds its room. */
   readonly expiresAt: string | null;
+  /** When the person's message it went with was kept: from then it is that message's, and goes only with its conversation. */
+  readonly messageAt?: string | null;
 }
 
 export interface CallRecord {

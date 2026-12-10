@@ -230,6 +230,15 @@ export interface Attachment {
   readonly size: number;
   readonly kind: string;
   readonly state: 'pending' | 'ready';
+  /** When it went with a message: from then it is that message's. */
+  readonly messageAt?: string | null;
+}
+
+/** An attachment as the message it went with names it. */
+export interface SentAttachment {
+  readonly id: string;
+  readonly name: string;
+  readonly size: number;
 }
 
 /** A team: the conversation's model leads, with no profile, and delegates to the executors, within the limits the chat enforces. */

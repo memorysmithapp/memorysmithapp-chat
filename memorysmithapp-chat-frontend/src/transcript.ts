@@ -4,7 +4,7 @@
  * call holds its result, and a delegation holds the items of its subagent.
  */
 
-import type { StoredMessage, StreamEvent } from './api';
+import type { SentAttachment, StoredMessage, StreamEvent } from './api';
 
 export interface Delegation {
   readonly agent: string;
@@ -15,7 +15,7 @@ export interface Delegation {
 }
 
 export type Item =
-  | { kind: 'user'; text: string }
+  | { kind: 'user'; text: string; attachments?: readonly SentAttachment[] }
   | { kind: 'assistant'; text: string; model?: string }
   | { kind: 'tool'; id: string; name: string; input: unknown; result?: { text: string; isError: boolean }; delegation?: Delegation }
   | { kind: 'guardrail'; text: string }
@@ -30,7 +30,10 @@ export function itemsOf(messages: readonly StoredMessage[]): Item[] {
         // A failure of a run, kept after the person's message so it stays in the conversation (RN-CHAT-004).
         if (typeof message.meta?.['error'] === 'string') items.push({ kind: 'error', code: message.meta['error'], message: block.text });
         else if (message.meta?.['guardrail']) items.push({ kind: 'guardrail', text: block.text });
-        else if (message.role === 'user') items.push({ kind: 'user', text: block.text });
+        else if (message.role === 'user') {
+          const attachments = message.meta?.['attachments'] as SentAttachment[] | undefined;
+          items.push({ kind: 'user', text: block.text, ...(attachments?.length ? { attachments } : {}) });
+        }
         else items.push({ kind: 'assistant', text: block.text, ...(typeof message.meta?.['model'] === 'string' ? { model: message.meta['model'] } : {}) });
       } else if ('toolUse' in block) {
         const item: Extract<Item, { kind: 'tool' }> = { kind: 'tool', id: block.toolUse.toolUseId, name: block.toolUse.name, input: block.toolUse.input };

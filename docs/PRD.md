@@ -87,9 +87,9 @@ The chat is deliberately **not** (*declared*):
 
 1. The person opens the chat's host and signs in with their MemorySmith account; MemorySmith asks them to authorize the chat as a connector.
 2. Without an admitted subscription, the page says why and whom to ask ([RN-SUB-002](#subscriptions)).
-3. They start a conversation with a first message, or with a file attached before it, on the same screen as any conversation. Behind the gear at its top right they choose, before or after it, its main notebook and its auxiliary notebooks, one agent on a model their subscription allows, or a team, a lead model and executor models, and its Bedrock settings; they start from the defaults of the page *Settings* and each is chosen on its own; the composer chooses none of them.
+3. They start a conversation with a first message, or with a file attached before it, on the same screen as any conversation. Behind the gear of the composer, beside *Attach*, they choose, before or after it, its main notebook and its auxiliary notebooks, one agent on a model their subscription allows, or a team, a lead model and executor models, and its Bedrock settings; they start from the defaults of the page *Settings* and each is chosen on its own; the composer has no field for any of them.
 4. The answer streams as it is written; each MemorySmith tool call and each delegation appears in the conversation, collapsed, with its arguments and result. The gear shows the context a run starts with, section by section and notebook by notebook, each model call with what was sent and what came back, and the events of the runs.
-5. They may stop a run, change the settings between messages, attach files to the conversation, rename or delete it, and find a conversation by its title with the search of the header.
+5. They may stop a run, change the settings between messages, attach files to their next message, rename or delete it, and find a conversation by its title with the search of the header.
 
 ### The person organizes their work
 
@@ -120,7 +120,7 @@ Codes are append-only: never renumbered, never reused. A rule that stops holding
 - **RN-STO-001** The storage quota counts the bytes of the subscription's messages and attachments; a message is refused while the storage is full.
 - **RN-STO-002** An upload past the storage quota is refused before its bytes are stored: its room is taken first and the upload may carry exactly the size declared; an upload that does not finish in 15 minutes gives its room back.
 - **RN-STO-003** An attachment is a document (PDF, Word, Excel, CSV, HTML, text, Markdown; at most 4.5 MB) or an image (PNG, JPEG, GIF, WebP; at most 3.75 MB), of one project or one conversation, at most five each; a model reads those of its conversation and of its project that it can read, and is told which it cannot.
-- **RN-STO-004** A project has a name and instructions; deleting an attachment, a conversation (with its messages and attachments) or a project (with its conversations and attachments) destroys its data and gives its room back.
+- **RN-STO-004** A project has a name and instructions; an attachment of a conversation goes with the next message sent, which shows it from then: it leaves the composer and can no longer be deleted on its own, and the model goes on reading it; deleting an attachment not yet sent, a conversation (with its messages and attachments) or a project (with its conversations and attachments) destroys its data and gives its room back.
 
 ### Conversations
 

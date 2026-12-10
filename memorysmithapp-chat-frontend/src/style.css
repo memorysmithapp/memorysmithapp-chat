@@ -580,6 +580,10 @@ body {
   color: var(--text);
   cursor: pointer;
 }
+.icon-button.is-small {
+  width: 32px;
+  height: 32px;
+}
 .icon-button.is-bare {
   border-color: transparent;
   background: none;
@@ -1497,6 +1501,13 @@ pre {
 }
 .attachment-chip .link-button {
   font-weight: 500;
+}
+.message.user .attachments {
+  justify-content: flex-end;
+  margin-top: 8px;
+}
+.message.user .attachment-chip {
+  padding: 0 8px;
 }
 .attachment-remove {
   width: 20px;

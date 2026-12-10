@@ -61,6 +61,28 @@ describe('projects, conversations and attachments (RN-STO-001 to RN-STO-004)', (
     expect([...tables.data.items.values()].filter((item) => item.sk.startsWith('MSG#') || item.sk.startsWith('CONV#') || item.sk.startsWith('ATT#'))).toEqual([]);
   });
 
+  it('gives the attachments not yet sent to the next message, which keeps them', async () => {
+    const { as, objects } = await world({ model: new ScriptedModel([answer('Read'), answer('Again')]) });
+    const { conversation } = await created(await as('/api/conversations', { method: 'POST', json: {} }));
+    const id = conversation!['id'] as string;
+    const { attachment } = await created(await as('/api/attachments', { method: 'POST', json: { name: 'a.txt', size: 100, conversationId: id } }));
+    objects.stored.set(`sub-ana-0001/${attachment!['id']}`, new Uint8Array(100));
+    await as(`/api/attachments/${attachment!['id']}/complete`, { method: 'POST' });
+
+    await (await as(`/api/conversations/${id}/messages`, { method: 'POST', json: { text: 'Summarize it' } })).text();
+    await (await as(`/api/conversations/${id}/messages`, { method: 'POST', json: { text: 'And now?' } })).text();
+    const { messages } = (await (await as(`/api/conversations/${id}`)).json()) as { messages: { role: string; meta?: Record<string, unknown> }[] };
+    const asked = messages.filter((m) => m.role === 'user');
+    expect(asked[0]!.meta?.['attachments']).toEqual([{ id: attachment!['id'], name: 'a.txt', size: 100 }]);
+    expect(asked[1]!.meta?.['attachments']).toBeUndefined();
+    const { attachments } = (await (await as(`/api/attachments?conversationId=${id}`)).json()) as { attachments: { messageAt?: string }[] };
+    expect(attachments[0]!.messageAt).toEqual(expect.any(String));
+
+    const refused = await as(`/api/attachments/${attachment!['id']}`, { method: 'DELETE' });
+    expect(refused.status).toBe(409);
+    expect(objects.stored.size).toBe(1);
+  });
+
   it('destroys a project with its conversations and attachments', async () => {
     const { as } = await world();
     const { project } = await created(await as('/api/projects', { method: 'POST', json: { name: 'P' } }));

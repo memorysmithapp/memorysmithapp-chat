@@ -732,6 +732,9 @@ export function appOf(settings: Settings, deps: Deps): Hono<Env> {
     const data = c.get('data');
     const attachment = await data.attachment(c.req.param('id'));
     if (!attachment) return c.json({ error: 'not_found' }, 404);
+    if (attachment.messageAt) {
+      return c.json({ error: 'sent', message: 'This attachment went with a message: it stays with it, and goes only with its conversation.' }, 409);
+    }
     await deps.objects.delete(data.objectKeyOf(attachment.id));
     await data.deleteAttachment(attachment);
     return c.json({ deleted: true });

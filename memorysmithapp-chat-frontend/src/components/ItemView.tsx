@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { dollars } from '../api';
 import type { Item } from '../transcript';
+import { SentAttachments } from './Attachments';
 import { ChevronRightIcon } from './icons';
 
 const ERROR_CODES = new Set([
@@ -23,7 +24,14 @@ export function errorTextOf(t: (key: string) => string, code: string, message: s
 /** One item of a transcript: a message, a tool call with its result, a delegation with its subagent's work. */
 export function ItemView({ item }: { item: Item }) {
   const { t } = useTranslation();
-  if (item.kind === 'user') return <div className="message user">{item.text}</div>;
+  if (item.kind === 'user') {
+    return (
+      <div className="message user">
+        {item.text}
+        {item.attachments && <SentAttachments attachments={item.attachments} />}
+      </div>
+    );
+  }
   if (item.kind === 'assistant') {
     return (
       <div className="message assistant">

@@ -534,8 +534,16 @@ export async function run(input: RunInput, deps: RunDeps): Promise<RunOutcome> {
         : ({ image: { format: attachment.format, source: { bytes } } } as ContentBlock),
     );
   }
-  const userMessage: StoredMessage = { role: 'user', content: [{ text: input.text }], at: now().toISOString() };
+  // The conversation's attachments not yet sent go with this message, and stay with it (RN-STO-004).
+  const sent = input.attachments.filter((a) => a.conversationId === conversation.id && !a.messageAt);
+  const userMessage: StoredMessage = {
+    role: 'user',
+    content: [{ text: input.text }],
+    at: now().toISOString(),
+    ...(sent.length > 0 ? { meta: { attachments: sent.map((a) => ({ id: a.id, name: a.name, size: a.size })) } } : {}),
+  };
   conversation = await deps.data.appendMessages(conversation, [userMessage]);
+  for (const attachment of sent) await deps.data.putAttachment({ ...attachment, messageAt: userMessage.at });
 
   const messages = normalize([...history, messageOf(userMessage)]);
   if (blocks.length > 0 && messages[0]) messages[0] = { role: 'user', content: [...blocks, ...(messages[0].content ?? [])] };

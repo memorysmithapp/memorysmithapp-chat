@@ -23,6 +23,17 @@ describe('the transcript of a conversation', () => {
     ]);
   });
 
+  it('shows the attachments a person message went with on that message', () => {
+    const attachments = [{ id: 'a1', name: 'report.pdf', size: 1200 }];
+    const items = itemsOf([
+      { role: 'user', content: [{ text: 'Summarize it' }], at: '', meta: { attachments } },
+      { role: 'assistant', content: [{ text: 'Done.' }], at: '' },
+      { role: 'user', content: [{ text: 'And now?' }], at: '' },
+    ]);
+    expect(items[0]).toEqual({ kind: 'user', text: 'Summarize it', attachments });
+    expect(items[2]).toEqual({ kind: 'user', text: 'And now?' });
+  });
+
   it('builds a run as it streams, a subagent inside its delegation', () => {
     const items: Item[] = [];
     const events = [

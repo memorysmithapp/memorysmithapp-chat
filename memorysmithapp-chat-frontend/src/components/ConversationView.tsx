@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { api, dollars, settingsOf, stream, type Conversation, type ConversationSettings, type StoredMessage } from '../api';
+import { api, dollars, settingsOf, stream, type Attachment, type Conversation, type ConversationSettings, type StoredMessage } from '../api';
 import { apply, itemsOf, type Item } from '../transcript';
 import { titleOf } from '../conversations';
 import { Attachments } from './Attachments';
@@ -25,6 +25,11 @@ export function ConversationView({ id, data, send: initial, draft: written }: { 
   const [text, setText] = useState(written ?? '');
   // A new conversation kept by its first attachment, opened once the file is sent.
   const created = useRef<string | null>(null);
+  // The conversation's attachments not yet sent, which go with the next message.
+  const unsent = useRef<Attachment[]>([]);
+  const listUnsent = useCallback((attachments: Attachment[]) => {
+    unsent.current = attachments;
+  }, []);
   const [running, setRunning] = useState<{ runId: string | null; controller: AbortController } | null>(null);
   const [error, setError] = useState('');
   const [gear, setGear] = useState<GearTab | null>(null);
@@ -80,7 +85,8 @@ export function ConversationView({ id, data, send: initial, draft: written }: { 
       const controller = new AbortController();
       const state = { runId: null as string | null, controller };
       setRunning(state);
-      let live: Item[] = [...items, { kind: 'user', text: message }];
+      const going = unsent.current.filter((a) => a.state === 'ready').map(({ id, name, size }) => ({ id, name, size }));
+      let live: Item[] = [...items, { kind: 'user', text: message, ...(going.length ? { attachments: going } : {}) }];
       setItems(live);
       // A run refused before it keeps the message keeps nothing: the message goes back to the composer, and its failure stays shown (RN-CHAT-004).
       let before: number | null = null;
@@ -181,9 +187,6 @@ export function ConversationView({ id, data, send: initial, draft: written }: { 
             </Button>
           </>
         )}
-        <button className="icon-button" aria-label={t('gear.open')} title={t('gear.open')} aria-expanded={gear !== null} onClick={() => setGear('notebooks')}>
-          <GearIcon width={18} height={18} />
-        </button>
       </header>
       <div className="transcript">
         {items.map((item, index) => (
@@ -220,12 +223,17 @@ export function ConversationView({ id, data, send: initial, draft: written }: { 
                 created.current = kept.id;
                 return { conversationId: kept.id };
               }}
+              onList={listUnsent}
+              sending={Boolean(running)}
               onChanged={async () => {
                 await data.refresh();
                 if (!conversation && created.current) data.open({ kind: 'conversation', id: created.current, draft: text });
               }}
               compact
             />
+            <button className="icon-button is-small" aria-label={t('gear.open')} title={t('gear.open')} aria-expanded={gear !== null} onClick={() => setGear('notebooks')}>
+              <GearIcon width={16} height={16} />
+            </button>
             <span className="composer-balance">{t('conversation.balance', { amount: dollars(balance) })}</span>
             <span className="spacer" />
             {running ? (
