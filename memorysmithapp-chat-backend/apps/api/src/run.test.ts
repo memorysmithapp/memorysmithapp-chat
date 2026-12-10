@@ -344,6 +344,8 @@ describe("a conversation's notebooks (RN-NBK-001 to RN-NBK-003)", () => {
     expect(mcp.calls.filter((c) => c.name === 'get_template')).toHaveLength(2);
     expect(system).toContain('You also read the auxiliary notebooks nb2, which you never write in.');
     expect(system).toContain('When the person asks you to write in a notebook that is not the main one: Do not write it anywhere else in its place');
+    // A read before the Work session does not count for its write.
+    expect(system).toContain('open it with begin_work before reading for the write, then make with its session every read its answer lists');
     // The gear shows the same context without a run, and stores none of it.
     const { sections } = (await (await w.as(`/api/conversations/${id}/context`)).json()) as { sections: { notebook?: string; part?: string }[] };
     expect(sections.filter((s) => s.notebook).map((s) => `${s.notebook}:${s.part}`)).toEqual(['nb1:context', 'nb1:templates', 'nb1:profiles', 'nb2:context', 'nb2:templates', 'nb2:profiles']);

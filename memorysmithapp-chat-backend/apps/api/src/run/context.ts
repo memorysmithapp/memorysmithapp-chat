@@ -75,11 +75,15 @@ export const NOT_KEPT = new Set([
 export const NOT_KEPT_TEXT =
   '[Read from MemorySmith during an earlier run. MemorySmith Chat does not keep guidance, profiles or skills: read it again if you need it.]';
 
+/** How a write waits on its reads: the server counts only those made with the Work session. */
+export const WORK_SESSION =
+  'Every write to MemorySmith runs in a Work session: open it with begin_work before reading for the write, then make with its session every read its answer lists (the skill, the context of each notebook, the template of the folder you write in), and only then write. A read made before the session, or without it, does not count, and the write is refused.';
+
 export function preambleOf(input: ContextInput): string {
   const lines = [
     `You are the assistant of MemorySmith Chat (${input.environment}), working for ${input.email || 'the person signed in'} on ${input.model.name}, through Amazon Bedrock.`,
     'MemorySmith is the source of notebooks, notes, guidance, agent profiles and skills: reach them only through the tools of its MCP server, and never invent them.',
-    'Every write to MemorySmith runs in a Work session opened with begin_work, as the server instructs.',
+    WORK_SESSION,
     `Today is ${input.today}. Answer in the language the person writes in.`,
   ];
   if (input.attachmentNote) lines.push(input.attachmentNote);
@@ -117,7 +121,7 @@ export function delegatedPreambleOf(input: { environment: string; model: Catalog
     ...(input.profile ? [`Work as the agent profile "${input.profile}", which follows.`] : []),
     'Do the task with the tools you have and answer with its result only: your answer is returned to whoever delegated it, not to the person.',
     'MemorySmith is the source of notebooks, notes, guidance, agent profiles and skills: reach them only through the tools of its MCP server, and never invent them.',
-    'Every write to MemorySmith runs in a Work session opened with begin_work, as the server instructs.',
+    WORK_SESSION,
     `Today is ${input.today}.`,
   ].join('\n');
 }

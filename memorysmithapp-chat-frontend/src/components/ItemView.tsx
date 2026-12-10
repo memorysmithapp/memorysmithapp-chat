@@ -57,11 +57,14 @@ export function ItemView({ item }: { item: Item }) {
     );
   }
   const delegation = item.delegation;
+  // The profile a Work session or a delegation works as, which the person sees without opening the call.
+  const profile = (item.input as { profile?: unknown } | null)?.profile;
   return (
     <details className={`tool ${item.result?.isError ? 'failed' : ''}`}>
       <summary>
         <ChevronRightIcon width={12} height={12} />
         <strong>{delegation ? t('tool.delegation', { agent: delegation.agent, model: delegation.model }) : t('tool.call', { name: item.name })}</strong>
+        {typeof profile === 'string' && profile && <span>· {t('conversation.asProfile', { profile })}</span>}
         {delegation?.costUsd !== undefined && <span>· {dollars(delegation.costUsd)}</span>}
         {!item.result && <span>· {t('tool.running')}</span>}
         {item.result?.isError && <span className="state-chip" data-state="attention">{t('tool.error')}</span>}
