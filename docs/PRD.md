@@ -136,7 +136,7 @@ Codes are append-only: never renumbered, never reused. A rule that stops holding
 - **RN-MCP-001** The model is offered the tools of the MemorySmith MCP server as the server lists them at the start of every run, so a tool the server adds appears with no change to the chat.
 - **RN-MCP-002** Each tool call shows in the conversation with its name, arguments and result, collapsed until opened.
 - **RN-MCP-003** A tool that fails returns its error to the model as the tool's result, and the run goes on.
-- **RN-MCP-004** The person can stop a run at any point; it stops before its next model call or tool call.
+- **RN-MCP-004** The person can stop a run at any point; it stops within a second while a model writes, keeping what it wrote, and otherwise before its next model call or tool call.
 
 ### Notebooks of a conversation
 

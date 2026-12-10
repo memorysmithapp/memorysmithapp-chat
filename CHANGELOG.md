@@ -43,6 +43,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- *Stop* ends a model's answer as it is written, which the function now learns from the data table every second instead of from the stream it may never see closed; what the model wrote stays in the conversation, and the page waits for the run to end instead of dropping what it showed; RN-MCP-004 restated; ADR-020 supersedes ADR-009 on how a run is stopped (#8, #10).
 - An answer no longer shows the reasoning a model writes between `<thinking>` and `</thinking>`, as Amazon Nova does, while it streams or after a reload, in the conversation and in a delegation; what the model wrote is kept as it was (#30).
 - The fields of the gear keep their width when a combo opens: the dialog keeps the room of its scrollbar, which a list longer than the dialog used to bring in and narrow them with (#27).
 - A run no longer fails at the model call after a tool: a tool use reaches Bedrock with only its id, name and input, and a history kept with the stream's extra field is read without it, so the conversations it broke answer again; a model failure is logged with Bedrock's message; the calls of a month and of a conversation are listed again, for the gear's *Calls* and the page *Usage* (#29).

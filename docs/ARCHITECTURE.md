@@ -318,7 +318,7 @@ Each record has an identifier, never reused; its context, decision, rationale an
 - **Decision:** at the start of every run the API opens the MCP server with the person's access token (`initialize`, then every page of `tools/list`), and offers the tools as Converse tools; a call is `tools/call`, whose error is the tool's result. It then reads the context in the order of RN-CTX-001 — the server's instructions, `whoami`, and for each notebook of the conversation `get_notebook_context`, `get_template` and `get_agent_profile` ([ADR-015](#adr-015-a-conversations-notebooks-hold-its-tool-calls-by-what-the-server-declares)) — and keeps none of it: the result of a tool that returns guidance, a profile or a skill is stored in the history as a note that it was read. A tool result past 100,000 characters is cut. A run is stopped by an item of the data table the run reads before every model or tool call, and by the browser closing the stream.
 - **Rationale:** the person's token makes every tool call MemorySmith's own authorization, so the chat cannot reach what the person cannot; reading at every run lets a change in MemorySmith reach the next message with no change to the chat. A library of MCP was not taken: the server's protocol over HTTP is three methods.
 - **Consequences:** every run costs the reading of the context before the model starts; a tool the server adds is offered with no change to the chat; a token MemorySmith refuses ends the run with a message to sign in again.
-- **Date:** 2026-12-08. **Status:** Accepted. **Origin:** #10, #11.
+- **Date:** 2026-12-08. **Status:** Accepted; how a run is stopped superseded by ADR-020. **Origin:** #10, #11.
 
 ### ADR-010 One guardrail per environment, on every call
 
@@ -436,3 +436,16 @@ Each record has an identifier, never reused; its context, decision, rationale an
   - A conversation kept with a profile keeps the field, which no run reads.
   - Every profile of the notebooks is read at each run of one agent, which costs more tokens than one profile did.
 - **Date:** 2026-12-09. **Status:** Accepted. **Origin:** #28.
+
+### ADR-020 A run reads its stop while a model writes, and keeps what the model wrote
+
+- **Context:** under ADR-009 a run read the stop the person asked for only before its next model or tool call, and stopped when the browser closed the stream. Behind the distribution and the function URL, a closed stream does not reach the function: on staging the owner pressed *Stop* while a model wrote its analysis of an attachment, the page lost what it showed, and the run went on to the end of the answer (#8).
+- **Decision:**
+  - **While a model writes,** the run reads the item of its stop every second (`STOP_POLL_MS`, `src/run/loop.ts`) and aborts the call to the model as soon as it is set; it still reads it before every model or tool call. A MemorySmith tool call already sent is let finish.
+  - **What the model wrote before the stop** is kept as its answer, marked `stopped`, and the run ends with the reason `stopped` and its `done` event.
+  - **The page** asks the API to stop and keeps reading the stream until that `done`; it closes the stream itself only when the stop cannot be asked, or after 15 seconds.
+- **Rationale:** the person's stop has to reach the function by the data table, the one path that does not depend on the stream; keeping what was written leaves the conversation as the person saw it.
+- **Consequences:**
+  - A run reads the table once a second while a model writes.
+  - A call stopped before its end reports no usage, so its tokens are not metered.
+- **Date:** 2026-12-10. **Status:** Accepted. **Origin:** #8, #10.

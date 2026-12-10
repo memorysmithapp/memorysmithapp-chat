@@ -10,6 +10,9 @@ import { GearIcon, PencilIcon, SendIcon, StopIcon, TrashIcon } from './icons';
 import { errorTextOf, ItemView } from './ItemView';
 import type { WorkspaceData } from './Workspace';
 
+/** How long a stop waits for the run to end on its own before the page closes its stream. */
+const STOP_WAIT_MS = 15_000;
+
 /**
  * A conversation: its transcript and the composer, with its settings behind the
  * gear. With no id it is a new conversation, kept only once its first message
@@ -117,6 +120,7 @@ export function ConversationView({ id, data, send: initial, draft: written }: { 
         if (!controller.signal.aborted) failure = thrown instanceof Error ? thrown.message : String(thrown);
       } finally {
         setRunning(null);
+        setStopping(false);
         const kept = before !== null && after !== null && after > before;
         if (!kept && !controller.signal.aborted) {
           setText((current) => current || message);
@@ -136,10 +140,14 @@ export function ConversationView({ id, data, send: initial, draft: written }: { 
     }
   }, [initial, conversation, send]);
 
+  // A stop asked of the API ends the run, which sends what it kept; the stream is closed only if it does not.
+  const [stopping, setStopping] = useState(false);
   const stop = async () => {
-    if (!running) return;
-    if (running.runId) await api(`/api/runs/${running.runId}/stop`, 'POST').catch(() => {});
-    running.controller.abort();
+    if (!running || stopping) return;
+    setStopping(true);
+    const asked = running.runId ? await api(`/api/runs/${running.runId}/stop`, 'POST').then(() => true, () => false) : false;
+    if (!asked) running.controller.abort();
+    else setTimeout(() => running.controller.abort(), STOP_WAIT_MS);
   };
 
   const rename = async () => {
@@ -237,9 +245,9 @@ export function ConversationView({ id, data, send: initial, draft: written }: { 
             <span className="composer-balance">{t('conversation.balance', { amount: dollars(balance) })}</span>
             <span className="spacer" />
             {running ? (
-              <Button variant="danger" onClick={() => void stop()}>
+              <Button variant="danger" disabled={stopping} onClick={() => void stop()}>
                 <StopIcon width={14} height={14} />
-                {t('conversation.stop')}
+                {stopping ? t('conversation.stopping') : t('conversation.stop')}
               </Button>
             ) : (
               <Button variant="primary" disabled={!text.trim()} onClick={() => void send(text)}>

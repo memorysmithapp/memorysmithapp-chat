@@ -382,6 +382,37 @@ describe("a conversation's notebooks (RN-NBK-001 to RN-NBK-003)", () => {
 });
 
 describe("a conversation's settings for Bedrock and its calls (RN-CHAT-005)", () => {
+  it('stops the model as it writes when the person asks, and keeps what it wrote', async () => {
+    let w: Awaited<ReturnType<typeof world>> | undefined;
+    // A model still writing when the person presses stop, behind a stream that does not tell the function it was closed.
+    const model = {
+      calls: 0,
+      async *stream(_call: unknown, signal?: AbortSignal) {
+        this.calls += 1;
+        yield { type: 'text' as const, text: 'A partial analysis' };
+        const run = [...w!.tables.data.items.values()].find((item) => item.sk.startsWith('RUN#'))!;
+        await w!.as(`/api/runs/${run.sk.slice('RUN#'.length)}/stop`, { method: 'POST' });
+        await new Promise((resolve, reject) => {
+          const timer = setTimeout(resolve, 10_000);
+          signal?.addEventListener('abort', () => {
+            clearTimeout(timer);
+            reject(new Error('aborted'));
+          });
+        });
+        yield { type: 'text' as const, text: ' that never ends' };
+      },
+    };
+    w = await world({ model });
+    const conversation = await conversationIn(w);
+    const { events } = await send(w, conversation, 'Analyze it');
+    expect(events.at(-1)!.data['stopReason']).toBe('stopped');
+    const { messages } = (await (await w.as(`/api/conversations/${conversation}`)).json()) as { messages: { role: string; content: { text?: string }[] }[] };
+    expect(messages.map((m) => [m.role, m.content[0]!.text])).toEqual([
+      ['user', 'Analyze it'],
+      ['assistant', 'A partial analysis'],
+    ]);
+  });
+
   it('sends the temperature, the stop sequences and the output ceiling it keeps', async () => {
     const model = new ScriptedModel([answer('ok')]);
     const w = await world({ model });

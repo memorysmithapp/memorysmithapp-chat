@@ -37,6 +37,7 @@
     "working": "Working…",
     "placeholder": "Write a message. Enter sends, Shift+Enter breaks the line.",
     "stop": "Stop",
+    "stopping": "Stopping…",
     "send": "Send",
     "newInProject": "New conversation in this project",
     "none": "No conversation yet.",

@@ -185,7 +185,39 @@ interface Level {
   readonly keep: (messages: StoredMessage[]) => Promise<void>;
 }
 
+/** How often a run reads whether the person asked it to stop, while a model writes. */
+export const STOP_POLL_MS = 1000;
+
+/**
+ * Runs the person's message: a stop the person asks for ends the model's answer
+ * as it is written, not only between steps, since the stream the page reads
+ * may not tell the function it was closed (RN-MCP-004).
+ */
 export async function run(input: RunInput, deps: RunDeps): Promise<RunOutcome> {
+  const controller = new AbortController();
+  const abort = () => controller.abort();
+  if (deps.signal.aborted) abort();
+  else deps.signal.addEventListener('abort', abort, { once: true });
+  let reading = false;
+  const poll = setInterval(() => {
+    if (reading || controller.signal.aborted) return;
+    reading = true;
+    deps.data
+      .stopRequested(input.runId)
+      .then((stop) => stop && abort(), () => {})
+      .finally(() => {
+        reading = false;
+      });
+  }, STOP_POLL_MS);
+  try {
+    return await runMessage(input, deps, controller.signal);
+  } finally {
+    clearInterval(poll);
+    deps.signal.removeEventListener('abort', abort);
+  }
+}
+
+async function runMessage(input: RunInput, deps: RunDeps, stop: AbortSignal): Promise<RunOutcome> {
   const now = deps.now ?? (() => new Date());
   const budget: Budget = { delegated: 0, spent: 0 };
   const team = input.team;
@@ -235,7 +267,7 @@ export async function run(input: RunInput, deps: RunDeps): Promise<RunOutcome> {
     return `The delegations of this run spent their budget, ${dollars(limits?.budgetUsd ?? 0)}.`;
   };
 
-  const stopped = async () => deps.signal.aborted || (await deps.data.stopRequested(input.runId));
+  const stopped = async () => stop.aborted || (await deps.data.stopRequested(input.runId));
 
   /** Runs one level, the conversation or a subagent, and answers with its last text. */
   const runLevel = async (level: Level): Promise<{ text: string; reason: RunOutcome['stopReason'] }> => {
@@ -287,7 +319,7 @@ export async function run(input: RunInput, deps: RunDeps): Promise<RunOutcome> {
             ...(inference?.topP != null ? { topP: inference.topP } : {}),
             ...(inference?.stopSequences.length ? { stopSequences: inference.stopSequences } : {}),
           },
-          deps.signal,
+          stop,
         )) {
           if (event.type === 'text') {
             text += event.text;
@@ -327,11 +359,17 @@ export async function run(input: RunInput, deps: RunDeps): Promise<RunOutcome> {
           }
         }
       } catch (error) {
-        if (deps.signal.aborted) return { text: lastText, reason: 'stopped' };
-        const failure = modelErrorOf(error);
-        console.error(`The call of ${level.model.id} failed (${failure.code}): ${failure.message}`);
-        emitError(failure.code, MODEL_ERROR_MESSAGES[failure.code], level.depth, level.delegation);
-        return { text: lastText, reason: 'error' };
+        if (!stop.aborted) {
+          const failure = modelErrorOf(error);
+          console.error(`The call of ${level.model.id} failed (${failure.code}): ${failure.message}`);
+          emitError(failure.code, MODEL_ERROR_MESSAGES[failure.code], level.depth, level.delegation);
+          return { text: lastText, reason: 'error' };
+        }
+      }
+      if (stop.aborted) {
+        // What the model wrote before the stop stays in the conversation.
+        if (text) await level.keep([{ role: 'assistant', content: [{ text }], at: now().toISOString(), meta: { model: level.model.id, stopped: true } }]);
+        return { text: text || lastText, reason: 'stopped' };
       }
 
       if (stopReason === 'guardrail_intervened') {
