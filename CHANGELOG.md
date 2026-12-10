@@ -43,6 +43,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- An answer no longer shows the reasoning a model writes between `<thinking>` and `</thinking>`, as Amazon Nova does, while it streams or after a reload, in the conversation and in a delegation; what the model wrote is kept as it was (#30).
 - The fields of the gear keep their width when a combo opens: the dialog keeps the room of its scrollbar, which a list longer than the dialog used to bring in and narrow them with (#27).
 - A run no longer fails at the model call after a tool: a tool use reaches Bedrock with only its id, name and input, and a history kept with the stream's extra field is read without it, so the conversations it broke answer again; a model failure is logged with Bedrock's message; the calls of a month and of a conversation are listed again, for the gear's *Calls* and the page *Usage* (#29).
 - The failure of a run no longer vanishes from the conversation when the run ends: it is kept after the person's message and left out of what a model receives, and a message refused before its run goes back to the composer with the failure beside it; RN-CHAT-004 (#18).

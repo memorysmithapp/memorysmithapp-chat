@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { apply, itemsOf, type Item } from './transcript';
+import { apply, itemsOf, shownTextOf, type Item } from './transcript';
 
 describe('the transcript of a conversation', () => {
   it('pairs each kept tool call with its result, and keeps a delegation it made', () => {
@@ -21,6 +21,14 @@ describe('the transcript of a conversation', () => {
       { kind: 'user', text: 'Hi' },
       { kind: 'error', code: 'model_unavailable', message: 'The model is not enabled.' },
     ]);
+  });
+
+  it("hides the reasoning a model writes between <thinking> tags, also while it streams (#30)", () => {
+    expect(shownTextOf('<thinking> I should read the guidance. </thinking>\n\nHere is the note.')).toBe('Here is the note.');
+    expect(shownTextOf('<thinking>a</thinking>One <thinking>b</thinking>two')).toBe('One two');
+    expect(shownTextOf('<thinking> still thinking')).toBe('');
+    expect(shownTextOf('Done. <think')).toBe('Done.');
+    expect(shownTextOf('a < b and <b>bold</b>')).toBe('a < b and <b>bold</b>');
   });
 
   it('shows the attachments a person message went with on that message', () => {

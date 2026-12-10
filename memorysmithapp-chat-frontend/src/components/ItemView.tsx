@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { dollars } from '../api';
-import type { Item } from '../transcript';
+import { shownTextOf, type Item } from '../transcript';
 import { SentAttachments } from './Attachments';
 import { ChevronRightIcon } from './icons';
 
@@ -33,9 +33,11 @@ export function ItemView({ item }: { item: Item }) {
     );
   }
   if (item.kind === 'assistant') {
+    const text = shownTextOf(item.text);
+    if (!text) return null;
     return (
       <div className="message assistant">
-        {item.text}
+        {text}
         {item.model && <span className="message-model">{item.model}</span>}
       </div>
     );

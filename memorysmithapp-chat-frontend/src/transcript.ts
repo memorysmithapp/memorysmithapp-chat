@@ -21,6 +21,18 @@ export type Item =
   | { kind: 'guardrail'; text: string }
   | { kind: 'error'; code: string; message: string };
 
+/**
+ * What an answer shows: the text without the reasoning a model writes between
+ * `<thinking>` and `</thinking>`, kept as it was for the next calls; while it
+ * streams, a reasoning not yet closed, or its tag not yet whole, shows nothing.
+ */
+export function shownTextOf(text: string): string {
+  const shown = text.replace(/<thinking>[\s\S]*?(<\/thinking>|$)/g, '');
+  const partial = /<[a-z]*$/.exec(shown);
+  const whole = partial && '<thinking>'.startsWith(partial[0]) ? shown.slice(0, partial.index) : shown;
+  return whole.trim();
+}
+
 export function itemsOf(messages: readonly StoredMessage[]): Item[] {
   const items: Item[] = [];
   const tools = new Map<string, Extract<Item, { kind: 'tool' }>>();
