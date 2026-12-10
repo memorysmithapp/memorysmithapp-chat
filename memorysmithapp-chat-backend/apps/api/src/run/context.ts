@@ -22,7 +22,7 @@
 import type { Team } from '../domain/teams.js';
 import { modelOf, type CatalogModel } from '../domain/catalog.js';
 import type { McpSession } from '../mcp/client.js';
-import { templateFoldersOf } from '../domain/notebooks.js';
+import { STOP_AND_ASK, templateFoldersOf } from '../domain/notebooks.js';
 
 export interface ContextSection {
   readonly source: 'chat' | 'memorysmith' | 'project' | 'policy';
@@ -232,6 +232,7 @@ function scopeTextOf(main: string | null, read: readonly string[]): string {
   ];
   if (read.length > 0) lines.push(`You also read the auxiliary notebooks ${read.join(', ')}, which you never write in.`);
   lines.push('MemorySmith Chat refuses a call to a notebook outside these, and a write outside the main notebook.');
+  lines.push(`When the person asks you to write in a notebook that is not the main one: ${STOP_AND_ASK}`);
   return lines.join('\n');
 }
 

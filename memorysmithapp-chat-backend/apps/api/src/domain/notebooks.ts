@@ -34,6 +34,10 @@ export function notebooksNamed(input: unknown): string[] {
   return named;
 }
 
+/** What the model does when a write it was asked for falls outside the main notebook (RN-NBK-003). */
+export const STOP_AND_ASK =
+  'Do not write it anywhere else in its place: stop, tell the person, who changes the notebooks in the conversation\'s settings, and ask before writing in the main notebook instead.';
+
 /** Why a tool call falls outside the conversation's notebooks, or null when it is inside them. */
 export function outOfScope(scope: NotebookScope | null, tool: { name: string; readOnly: boolean }, input: unknown): string | null {
   if (!scope) return null;
@@ -44,9 +48,10 @@ export function outOfScope(scope: NotebookScope | null, tool: { name: string; re
     }
     const other = named.find((id) => id !== scope.main);
     if (other !== undefined) {
-      return scope.main
+      const why = scope.main
         ? `This conversation writes only in its main notebook ${scope.main}; ${other} is ${scope.read.includes(other) ? 'an auxiliary notebook, which it only reads' : 'not one of its notebooks'}.`
         : `This conversation has no main notebook, so it writes in none; ${other} is ${scope.read.includes(other) ? 'an auxiliary notebook, which it only reads' : 'not one of its notebooks'}.`;
+      return `${why} ${STOP_AND_ASK}`;
     }
     return null;
   }

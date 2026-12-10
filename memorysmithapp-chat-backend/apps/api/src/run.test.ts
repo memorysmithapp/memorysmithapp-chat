@@ -343,6 +343,7 @@ describe("a conversation's notebooks (RN-NBK-001 to RN-NBK-003)", () => {
     // Only the folders that have a template are read.
     expect(mcp.calls.filter((c) => c.name === 'get_template')).toHaveLength(2);
     expect(system).toContain('You also read the auxiliary notebooks nb2, which you never write in.');
+    expect(system).toContain('When the person asks you to write in a notebook that is not the main one: Do not write it anywhere else in its place');
     // The gear shows the same context without a run, and stores none of it.
     const { sections } = (await (await w.as(`/api/conversations/${id}/context`)).json()) as { sections: { notebook?: string; part?: string }[] };
     expect(sections.filter((s) => s.notebook).map((s) => `${s.notebook}:${s.part}`)).toEqual(['nb1:context', 'nb1:templates', 'nb1:profiles', 'nb2:context', 'nb2:templates', 'nb2:profiles']);
@@ -364,6 +365,7 @@ describe("a conversation's notebooks (RN-NBK-001 to RN-NBK-003)", () => {
     const results = Object.fromEntries(events.filter((e) => e.event === 'tool_result').map((e) => [e.data['id'], e.data]));
     expect(results['w-aux']).toMatchObject({ isError: true });
     expect(String(results['w-aux']!['text'])).toContain('an auxiliary notebook, which it only reads');
+    expect(String(results['w-aux']!['text'])).toContain('ask before writing in the main notebook instead');
     expect(results['r-out']).toMatchObject({ isError: true });
     expect(results['w-new']).toMatchObject({ isError: true });
     expect(results['w-main']).toMatchObject({ isError: false });
