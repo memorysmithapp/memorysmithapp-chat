@@ -75,9 +75,13 @@ export const NOT_KEPT = new Set([
 export const NOT_KEPT_TEXT =
   '[Read from MemorySmith during an earlier run. MemorySmith Chat does not keep guidance, profiles or skills: read it again if you need it.]';
 
-/** How a write waits on its reads: the server counts only those made with the Work session. */
+/**
+ * How a write runs in a Work session. What the session asks before a write is
+ * MemorySmith's and changes with it: begin_work answers it, so the chat names
+ * none of it and sends the model to that answer.
+ */
 export const WORK_SESSION =
-  'Every write to MemorySmith runs in a Work session: open it with begin_work before reading for the write, then make with its session every read its answer lists (the skill, the context of each notebook, the template of the folder you write in), and only then write. A read made before the session, or without it, does not count, and the write is refused.';
+  'Every write to MemorySmith runs in a Work session, as the server instructs: open it with begin_work first, and before writing do, with its session, what its answer asks.';
 
 export function preambleOf(input: ContextInput): string {
   const lines = [
