@@ -231,7 +231,7 @@ Each environment also pairs with MemorySmith's MCP server of the same host, `mcp
 4. Deploy the environment's delivery stack, which declares the account's GitHub OIDC provider and the role `memorysmith-chat-github-<environment>`: `pnpm -C memorysmithapp-chat-infra exec cdk deploy MemorysmithChat<Environment>GithubDelivery`.
 5. Set its output `RoleArn` as the variable `AWS_ROLE_ARN` of the GitHub environment of the same name.
 
-Then the workflow of the environment delivers it.
+Then the workflow of the environment delivers it. Staging's account was bootstrapped on 2026-12-14 (bootstrap version 33) and `MemorysmithChatStagingGithubDelivery` deployed the same day, its role trusting only the `sub` of this repository's environment `staging` (*observed* with `aws iam get-role`, #31).
 
 **The budgets** are deployed by hand too, whenever they change, in the account of production:
 
