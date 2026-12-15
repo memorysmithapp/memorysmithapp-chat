@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { argumentsOf, changed, changesOf, environmentOf, newSubscription, subscriptionsReport, usageReport } from './commands.js';
+import { argumentsOf, changed, changesOf, environmentOf, newSubscription, poolCredentialsOf, subscriptionsReport, usageReport } from './commands.js';
 
 const usage = { costUsd: 0.5, inputTokens: 1000, outputTokens: 200, cacheReadTokens: 0, cacheWriteTokens: 0, calls: 3 };
 
@@ -14,6 +14,12 @@ describe('the commands of the owner', () => {
   it('need an environment', () => {
     expect(() => environmentOf({})).toThrow(/--environment staging/);
     expect(environmentOf({ environment: 'production' })).toBe('production');
+  });
+
+  it("read MemorySmith's user pool with the profile named, or with the command's own credentials (#31)", () => {
+    expect(poolCredentialsOf({ environment: 'staging' })).toEqual({});
+    expect(poolCredentialsOf({ 'memorysmith-profile': 'memorysmith-staging' })).toEqual({ profile: 'memorysmith-staging' });
+    expect(() => poolCredentialsOf({ 'memorysmith-profile': 'true' })).toThrow(/--memorysmith-profile <name>/);
   });
 
   it('onboard only with everything a subscription grants named', () => {

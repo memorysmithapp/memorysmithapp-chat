@@ -1,11 +1,11 @@
 /**
- * The two environments of the chat, staging and production, in the account and
- * the region of MemorySmith (ADR-002), each paired with the MemorySmith
- * environment of the same name (ADR-003).
+ * The two environments of the chat, staging and production, each in the AWS
+ * account cdk.json names for it (ADR-021) and in the region of MemorySmith,
+ * each paired with the MemorySmith environment of the same name (ADR-003).
  *
  * The account and the region are read from cdk.json and never from the
- * credentials, so the CDK refuses to deploy into any account but the one named
- * there.
+ * credentials, so the CDK refuses to deploy an environment into any account but
+ * the one named for it.
  */
 
 export interface ContextReader {
@@ -21,7 +21,7 @@ export interface ChatEnvironment {
   readonly region: string;
   /** Where the chat answers: its page, and its API under `/api` (ADR-004). */
   readonly domainName: string;
-  /** The zone of MemorySmith the record is written in, as a record of the chat's own stack. */
+  /** The zone the records are written in, as records of the chat's own stack: its own zone, in staging (ADR-021). */
   readonly hostedZoneName: string;
   readonly hostedZoneId: string;
   /** The origin of the MemorySmith of the same environment, the only one the chat reaches. */
@@ -66,13 +66,19 @@ const text = (value: unknown, key: string): string => {
   return value.trim();
 };
 
-/** The account and the region every stack is deployed to. */
-export function accountOf(node: ContextReader): { account: string; region: string } {
-  const account = text(node.tryGetContext('account'), 'account');
+/** The region every stack is deployed to. */
+export function regionOf(node: ContextReader): string {
+  return text(node.tryGetContext('region'), 'region');
+}
+
+/** The account and the region the stacks of one environment are deployed to (ADR-021). */
+export function accountOf(node: ContextReader, name: EnvironmentName): { account: string; region: string } {
+  const all = node.tryGetContext('environments') as Record<string, Record<string, unknown>> | undefined;
+  const account = text(all?.[name]?.['account'], `environments.${name}.account`);
   if (!/^\d{12}$/.test(account)) {
-    throw new Error(`cdk.json names "${account}" as the account, which is not an account id.`);
+    throw new Error(`cdk.json names "${account}" as the account of ${name}, which is not an account id.`);
   }
-  return { account, region: text(node.tryGetContext('region'), 'region') };
+  return { account, region: regionOf(node) };
 }
 
 export function repositoryOf(node: ContextReader): Repository {
@@ -111,14 +117,15 @@ export function environmentOf(node: ContextReader, name: EnvironmentName): ChatE
   if (memorysmithMcp !== `https://mcp.${host}`) {
     throw new Error(`The ${name} of the chat signs in through https://mcp.${host}, the MCP server of its own MemorySmith, not ${memorysmithMcp}.`);
   }
-  const { region } = accountOf(node);
+  const { account, region } = accountOf(node, name);
   const memorysmithUserPoolId = field('memorysmithUserPoolId');
   if (!new RegExp(`^${region}_[A-Za-z0-9]+$`).test(memorysmithUserPoolId)) {
     throw new Error(`environments.${name}.memorysmithUserPoolId "${memorysmithUserPoolId}" is not a user pool of ${region}.`);
   }
   return {
     name,
-    ...accountOf(node),
+    account,
+    region,
     domainName: field('domainName'),
     hostedZoneName: field('hostedZoneName'),
     hostedZoneId: field('hostedZoneId'),

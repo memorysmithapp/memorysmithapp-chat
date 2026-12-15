@@ -6,9 +6,10 @@
  * One host serves both the page and the API (ADR-004): `/api/*` goes to the
  * function URL of the API stack, signed with an Origin Access Control and never
  * cached; everything else to the private bucket, a path with no extension
- * answered with `index.html`. The records are written in MemorySmith's zone of
- * the same environment, as records of this stack, so a delivery of the chat
- * changes no record of MemorySmith's.
+ * answered with `index.html`. The records are written in the zone cdk.json
+ * names for the environment, as records of this stack: in staging the chat's
+ * own zone, `chat.stg.memorysmith.app`, in its own account (ADR-021), so a
+ * delivery of the chat changes no record of MemorySmith's.
  */
 
 import { CfnOutput, RemovalPolicy, Stack, type StackProps } from 'aws-cdk-lib';

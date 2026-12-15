@@ -6,19 +6,20 @@
     "@aws-cdk/core:validateSnapshotRemovalPolicy": true,
     "@aws-cdk/core:enablePartitionLiterals": true,
     "@aws-cdk/core:defaultCrossStackReferences": "strong",
-    "account": "364362227104",
     "region": "us-east-1",
     "environments": {
       "staging": {
+        "account": "861659142587",
         "domainName": "chat.stg.memorysmith.app",
-        "hostedZoneName": "stg.memorysmith.app",
-        "hostedZoneId": "Z07999273FVWE6U5B5811",
+        "hostedZoneName": "chat.stg.memorysmith.app",
+        "hostedZoneId": "Z06912272TWHWGY4RS3AP",
         "memorysmith": "https://stg.memorysmith.app",
         "memorysmithMcp": "https://mcp.stg.memorysmith.app",
-        "memorysmithUserPoolId": "us-east-1_vuvmTjTHg",
-        "memorysmithTokenClientId": "6vmg67uffm4d2uq0d08rj356q7"
+        "memorysmithUserPoolId": "us-east-1_K1bFC1Z26",
+        "memorysmithTokenClientId": "6r0082ejgfgtech96o6hh2f7c4"
       },
       "production": {
+        "account": "364362227104",
         "domainName": "chat.memorysmith.app",
         "hostedZoneName": "memorysmith.app",
         "hostedZoneId": "Z1003210YHFJUFXNHOVX",

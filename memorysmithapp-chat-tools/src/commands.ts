@@ -37,6 +37,18 @@ export function argumentsOf(argv: readonly string[]): Arguments {
   return { words, options };
 }
 
+/**
+ * Whose credentials read the user pool of MemorySmith: those of `--memorysmith-profile`
+ * when MemorySmith's environment lives in another account than the chat's, as
+ * staging does (ADR-021), or the credentials the command runs with otherwise.
+ */
+export function poolCredentialsOf(options: Record<string, string>): { profile?: string } {
+  const profile = options['memorysmith-profile'];
+  if (profile === undefined) return {};
+  if (profile === 'true' || profile.trim() === '') throw new Error('Name the AWS profile of MemorySmith with --memorysmith-profile <name>.');
+  return { profile };
+}
+
 export function environmentOf(options: Record<string, string>): Environment {
   const environment = options['environment'];
   if (!ENVIRONMENTS.includes(environment as Environment)) throw new Error('Name the environment: --environment staging or --environment production.');
@@ -180,11 +192,14 @@ export function catalogReport(): string {
   ]);
 }
 
-export const USAGE = `pnpm tools <command> --environment <staging|production> …
+export const USAGE = `pnpm tools <command> --environment <staging|production> [--memorysmith-profile <name>] …
 
   onboard --email <e> --status <trial|active> --models <id,…> --storage <1GB> --usage <US$/month>
           [--subagent-depth <n>] [--subagent-concurrency <n>]
   subscription set --email <e> [--status …] [--models …] [--storage …] [--usage …] [--subagent-depth …] [--subagent-concurrency …]
   report subscriptions
   report usage [--month YYYY-MM]
-  models                                   (needs no environment)`;
+  models                                   (needs no environment)
+
+  --memorysmith-profile names the AWS profile that reads MemorySmith's user pool,
+  when it lives in another account than the chat's environment.`;

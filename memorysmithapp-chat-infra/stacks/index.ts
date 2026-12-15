@@ -23,21 +23,23 @@ export interface EnvironmentStacks {
   readonly api: ApiStack;
   readonly hosting: HostingStack;
   readonly release: ReleaseStack;
+  /** The OIDC provider of the environment's account and its delivery role, deployed by hand (ADR-021). */
+  readonly delivery: GithubDeliveryStack;
 }
 
 export interface Stacks {
   readonly environments: Record<EnvironmentName, EnvironmentStacks>;
-  readonly delivery: GithubDeliveryStack;
   readonly budgets: BudgetsStack;
 }
 
 export function declareStacks(app: App, options: { dist?: string } = {}): Stacks {
-  const env = accountOf(app.node);
   const deployment = deploymentOf(app.node);
+  const repository = repositoryOf(app.node);
 
   const environments = {} as Record<EnvironmentName, EnvironmentStacks>;
   for (const name of ENVIRONMENT_NAMES) {
     const environment = environmentOf(app.node, name);
+    const env = accountOf(app.node, name);
     const data = new DataStack(app, stackId(name, 'Data'), { env, environment });
     const api = new ApiStack(app, stackId(name, 'Api'), { env, environment, deployment, data });
     const hosting = new HostingStack(app, stackId(name, 'Hosting'), {
@@ -54,15 +56,18 @@ export function declareStacks(app: App, options: { dist?: string } = {}): Stacks
     });
     tagProject([data, api, hosting, release], name);
     tagDelivery([data, api, hosting, release], deployment);
-    environments[name] = { data, api, hosting, release };
+    const delivery = new GithubDeliveryStack(app, stackId(name, 'GithubDelivery'), {
+      env,
+      repository,
+      environment: name,
+    });
+    tagProject([delivery], name);
+    environments[name] = { data, api, hosting, release, delivery };
   }
 
-  const delivery = new GithubDeliveryStack(app, accountStackId('GithubDelivery'), {
-    env,
-    repository: repositoryOf(app.node),
-  });
-  const budgets = new BudgetsStack(app, accountStackId('Budgets'), { env });
-  tagProject([delivery, budgets], 'account');
+  // The budgets read the tags of the account of production, where they were declared (ADR-005).
+  const budgets = new BudgetsStack(app, accountStackId('Budgets'), { env: accountOf(app.node, 'production') });
+  tagProject([budgets], 'account');
 
-  return { environments, delivery, budgets };
+  return { environments, budgets };
 }

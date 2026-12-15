@@ -27,12 +27,12 @@ export function synth(options: { context?: Record<string, unknown>; dist?: strin
     api: Template.fromStack(stacks.environments[name].api),
     hosting: Template.fromStack(stacks.environments[name].hosting),
     release: Template.fromStack(stacks.environments[name].release),
+    delivery: Template.fromStack(stacks.environments[name].delivery),
     stackNames: Object.values(stacks.environments[name]).map((stack) => stack.stackName),
   });
   return {
     staging: of('staging'),
     production: of('production'),
-    delivery: Template.fromStack(stacks.delivery),
     budgets: Template.fromStack(stacks.budgets),
     stacks,
   };

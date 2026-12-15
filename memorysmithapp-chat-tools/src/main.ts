@@ -1,8 +1,10 @@
 /**
  * `pnpm tools`: the commands the owner runs against an environment of the
- * chat, with the credentials of the account (`AWS_PROFILE=memorysmith.app`).
- * They find the environment's tables in the outputs of its data stack, and the
- * person in the user pool of the MemorySmith of the same environment (INV-06).
+ * chat, with the credentials of the environment's account (ADR-021). They find
+ * the environment's tables in the outputs of its data stack, and the person in
+ * the user pool of the MemorySmith of the same environment (INV-06), read with
+ * the profile `--memorysmith-profile` names when that pool lives in another
+ * account.
  */
 
 import { CloudFormationClient, DescribeStacksCommand } from '@aws-sdk/client-cloudformation';
@@ -18,6 +20,7 @@ import {
   changesOf,
   environmentOf,
   newSubscription,
+  poolCredentialsOf,
   subscriptionsReport,
   usageReport,
   USAGE,
@@ -39,9 +42,9 @@ async function resourcesOf(environment: Environment) {
   };
 }
 
-async function personOf(userPoolId: string, email: string): Promise<string> {
+async function personOf(userPoolId: string, email: string, credentials: { profile?: string }): Promise<string> {
   if (!/^[^@\s"]+@[^@\s"]+$/.test(email)) throw new Error('Name the person with --email.');
-  const { Users } = await new CognitoIdentityProviderClient({}).send(
+  const { Users } = await new CognitoIdentityProviderClient(credentials).send(
     new ListUsersCommand({ UserPoolId: userPoolId, Filter: `email = "${email}"`, Limit: 2 }),
   );
   const sub = Users?.[0]?.Attributes?.find((a) => a.Name === 'sub')?.Value;
@@ -57,13 +60,14 @@ async function main(argv: string[]): Promise<string> {
   if (!['onboard', 'subscription set', 'report subscriptions', 'report usage'].includes(command)) return USAGE;
 
   const environment = environmentOf(options);
+  const pool = poolCredentialsOf(options);
   const { subscriptions, dataTable, userPoolId } = await resourcesOf(environment);
   const month = options['month'] ?? monthOf(new Date());
   if (!/^\d{4}-\d{2}$/.test(month)) throw new Error('The month is YYYY-MM.');
 
   if (command === 'onboard') {
     const email = options['email'] ?? '';
-    const personId = await personOf(userPoolId, email);
+    const personId = await personOf(userPoolId, email, pool);
     if (await subscriptions.ofPerson(personId)) throw new Error(`${email} already has a chat subscription in ${environment}: change it with pnpm tools subscription set.`);
     const subscription = newSubscription(personId, email, changesOf(options));
     await subscriptions.put(subscription);
@@ -71,7 +75,7 @@ async function main(argv: string[]): Promise<string> {
   }
   if (command === 'subscription set') {
     const email = options['email'] ?? '';
-    const current = await subscriptions.ofPerson(await personOf(userPoolId, email));
+    const current = await subscriptions.ofPerson(await personOf(userPoolId, email, pool));
     if (!current) throw new Error(`${email} has no chat subscription in ${environment}: onboard them first.`);
     const next = changed(current, changesOf(options));
     await subscriptions.put(next);

@@ -6,9 +6,9 @@ describe('the hosting of an environment', () => {
   const { staging, production } = synth();
 
   it.each([
-    ['staging', staging, 'chat.stg.memorysmith.app', 'Z07999273FVWE6U5B5811'],
+    ['staging', staging, 'chat.stg.memorysmith.app', 'Z06912272TWHWGY4RS3AP'],
     ['production', production, 'chat.memorysmith.app', 'Z1003210YHFJUFXNHOVX'],
-  ] as const)('answers %s on its own host, in the zone of its MemorySmith', (_name, env, host, zone) => {
+  ] as const)('answers %s on its own host, in the zone cdk.json names for it', (_name, env, host, zone) => {
     env.hosting.hasResourceProperties('AWS::CloudFront::Distribution', {
       DistributionConfig: Match.objectLike({ Aliases: [host] }),
     });

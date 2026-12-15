@@ -8,13 +8,14 @@ Claims carry their status when it is not obvious: *observed*, *declared*, *infer
 
 *Instruction: what the system is made of, and how the parts relate.*
 
-The chat is four projects in one pnpm workspace — a frontend, a backend, the infrastructure that delivers them and the owner's command line — deployed to the AWS account and the region of MemorySmith, `us-east-1`, as two environments, each paired with the MemorySmith environment of the same name ([ADR-002](#adr-002-the-account-and-the-zones-of-memorysmith-with-stacks-and-names-of-the-chats-own), [ADR-003](#adr-003-each-environment-reaches-only-the-memorysmith-of-the-same-name)):
+The chat is four projects in one pnpm workspace — a frontend, a backend, the infrastructure that delivers them and the owner's command line — deployed to the region of MemorySmith, `us-east-1`, as two environments, each in the AWS account `cdk.json` names for it and paired with the MemorySmith environment of the same name ([ADR-002](#adr-002-the-account-and-the-zones-of-memorysmith-with-stacks-and-names-of-the-chats-own), [ADR-003](#adr-003-each-environment-reaches-only-the-memorysmith-of-the-same-name), [ADR-021](#adr-021-each-environment-of-the-chat-lives-in-an-aws-account-of-its-own)):
 
 | | staging | production |
 |---|---|---|
 | The chat | `chat.stg.memorysmith.app` | `chat.memorysmith.app` |
 | The MemorySmith it reaches | `stg.memorysmith.app` | `memorysmith.app` |
-| Zone its records are written in | `stg.memorysmith.app` | `memorysmith.app` |
+| AWS account | `861659142587`, the chat's staging account, in the organization that gives each workload and environment an account | `364362227104`, MemorySmith's production account, where none of the chat's stacks is deployed |
+| Zone its records are written in | `chat.stg.memorysmith.app`, its own, in its account | `memorysmith.app`, MemorySmith's |
 | Delivered by | the workflow *Staging*, by hand | the workflow *Release*, on the merge of a cut version |
 
 ```
@@ -179,7 +180,12 @@ Every call of a model, by the conversation or by a subagent, goes through the gu
 
 *Instruction: every external system the project depends on, and what it uses from each.*
 
-**AWS**, the account of MemorySmith, `us-east-1` ([ADR-002](#adr-002-the-account-and-the-zones-of-memorysmith-with-stacks-and-names-of-the-chats-own)): CloudFront with Origin Access Control for S3 and for Lambda, S3, Lambda (Node.js 24, arm64) with a function URL, ACM, Route 53 (records in the existing zones of MemorySmith), DynamoDB, CloudWatch Logs, AWS Budgets, IAM with GitHub OIDC, and Amazon Bedrock: `ConverseStream`, Guardrails and application inference profiles. What the chat takes from what MemorySmith created in the account, and never changes: the hosted zones `memorysmith.app` and `stg.memorysmith.app`, the OIDC provider of GitHub, declared by the stack `MemorysmithGithubDelivery` of `memorysmithapp`, and the `cdk bootstrap` of the region, whose roles the delivery roles assume (*observed* in `memorysmithapp`'s `docs/ARCHITECTURE.md`, 2026-12-08). The cost allocation tags `app:project` and `app:environment` are active in the account (*observed*, idem), so the budgets of the chat read them.
+**AWS**, an account per environment, `us-east-1` ([ADR-021](#adr-021-each-environment-of-the-chat-lives-in-an-aws-account-of-its-own)): CloudFront with Origin Access Control for S3 and for Lambda, S3, Lambda (Node.js 24, arm64) with a function URL, ACM, Route 53, DynamoDB, CloudWatch Logs, AWS Budgets, IAM with GitHub OIDC, and Amazon Bedrock: `ConverseStream`, Guardrails and application inference profiles. `cdk.json` names the account of each environment, so the CDK refuses to deploy an environment anywhere else.
+
+- *Staging* lives in `861659142587`, the chat's staging account, a member of the organization that gives each workload and environment an account (memorysmithapp/memorysmithapp#674), and nothing else lives there. It has its own `cdk bootstrap`, with the default qualifier, its own GitHub OIDC provider, declared by `MemorysmithChatStagingGithubDelivery` with the delivery role, and its own hosted zone, `chat.stg.memorysmith.app` (`Z06912272TWHWGY4RS3AP`), created by hand in the account on 2026-12-14 and referenced by id, which MemorySmith staging's zone `stg.memorysmith.app` delegates to with an `NS` record written by `memorysmithapp`. The hosting writes its certificate's validation and its records `A` and `AAAA` at the apex of that zone, and the chat writes nothing in a zone of MemorySmith's (#31).
+- *Production* is named in `364362227104`, MemorySmith's production account, with MemorySmith's zone `memorysmith.app`; none of the chat's stacks is deployed there since 2026-12-14, when the stacks of the chat's former staging, its budgets and its delivery roles were destroyed in it (#31).
+
+A new account asks AWS for what it lacks, and the chat's staging account asked on 2026-12-14 (*observed*): Lambda's concurrent executions, 10 in a new account, to 1000, as MemorySmith's functional suite needed; and Bedrock's quotas, lower in a new account than in an older one (Anthropic Claude Haiku 4.5, 10 requests a minute across regions against 50), which AWS raises with the account's use and refuses to have asked below their default. The chat sends no e-mail, so it asks for no SES production access. Its bill is its account's, read in the organization's management account: a member account is refused Budgets and Cost Explorer (*observed* on 2026-12-14).
 
 **Amazon Bedrock.** The catalog of `src/domain/catalog.ts` names the models a subscription may be entitled to, each with the price per million tokens the AWS Price List API gave for `us-east-1` on 2026-12-08 (*observed*): Amazon Nova Micro, Lite and Pro, Amazon Nova 2 Lite and OpenAI gpt-oss-120b, which answered a call with tools through an application inference profile on 2026-12-08 (*observed*), and Anthropic Claude Haiku 4.5, Sonnet 5.5 and Opus 5.5, which the account cannot call yet: Haiku 4.5 answers that the use case of the account was not submitted, and Sonnet 5.5 and Opus 5.5 that they are not available to the account (*observed* on 2026-12-08). A call to them is shown as a model not enabled until the owner enables them in the console of Bedrock.
 
@@ -195,7 +201,7 @@ Each environment also pairs with MemorySmith's MCP server of the same host, `mcp
 - *Teams:* the organization's teams `maintainers` (who merges to `main`, today the owner alone) and `contributors` (branches, issues and pull requests), each with write on its repositories (*declared* by the owner). The script requires both teams to exist and gives each write, leaving a higher role as it is; it does not create teams or change their members.
 - *Issues and milestones:* GitHub's blank issue, its default labels and the product label families a repository declares in [`SDLC.md` §2](SDLC.md#2-issues-and-milestones); a milestone per version, closed by the workflow *Release* once the version is released.
 - *Actions:* the workflows *Quality*, *Staging* and *Release* on `ubuntu-latest`, with Node 24 from `actions/setup-node` and the pnpm of `packageManager` through Corepack, and `aws-actions/configure-aws-credentials` for the delivering jobs. Nothing they run installs a system package, so the label is left to follow GitHub's images.
-- *Environments:* `staging` and `production`, each with the variable `AWS_ROLE_ARN`, the role of the stack `MemorysmithChatGithubDelivery` of the same name; the subject of a run's OIDC token names its environment, which is what each role trusts ([ADR-005](#adr-005-delivery-roles-per-environment-and-the-budgets-deployed-by-hand)).
+- *Environments:* `staging` and `production`, each with the variable `AWS_ROLE_ARN`, the output `RoleArn` of the stack `MemorysmithChat{Staging|Production}GithubDelivery` of the same name, in that environment's account; the subject of a run's OIDC token names its environment, which is what each role trusts ([ADR-005](#adr-005-delivery-roles-per-environment-and-the-budgets-deployed-by-hand), [ADR-021](#adr-021-each-environment-of-the-chat-lives-in-an-aws-account-of-its-own)).
 
 **npm.** Any package a repository of the organisation publishes uses the scope `@memorysmithapp`. The npm organisation `memorysmithapp` exists since 2026-10-12, which reserves the scope, and is on the **free plan, which publishes public packages only**; a private package would need the paid Teams plan (*declared* by the owner). No npm token exists (*declared*). Therefore, in the `package.json` of every repository of the organisation:
 
@@ -217,16 +223,25 @@ Each environment also pairs with MemorySmith's MCP server of the same host, `mcp
 
 **The smoke** (`pnpm -C memorysmithapp-chat-infra smoke --environment <name> --commit <sha>`) reads `https://<host>/config.json`, `https://<host>/api/health` and `https://<host>/api/oauth/client.json` and passes when the first two name the environment, the version, the commit and the MemorySmith of `cdk.json`, the API carries the header `x-memorysmith-chat-version`, and the client metadata document names its own URL as the client; it asks again for up to five minutes while CloudFront drops the previous entry document.
 
-**Deployed by hand, once per account and whenever they change**, from a workstation with administrator credentials, never by a run ([ADR-005](#adr-005-delivery-roles-per-environment-and-the-budgets-deployed-by-hand)):
+**Bringing up the account of an environment**, once, by hand, with the owner supervising each step, from a workstation with administrator credentials of that account, which a person reaches through IAM Identity Center, never by a run ([ADR-005](#adr-005-delivery-roles-per-environment-and-the-budgets-deployed-by-hand), [ADR-021](#adr-021-each-environment-of-the-chat-lives-in-an-aws-account-of-its-own)):
+
+1. Create the environment's hosted zone by hand in its account, write its id in `cdk.json`, and give its four name servers to `memorysmithapp`, whose repository writes the delegation.
+2. Ask AWS for what a new account lacks ([§4](#4-integrations)), and grant in Bedrock the models of the catalog that ask for it.
+3. Bootstrap the account with the default qualifier: `pnpm -C memorysmithapp-chat-infra exec cdk bootstrap aws://<account>/us-east-1`.
+4. Deploy the environment's delivery stack, which declares the account's GitHub OIDC provider and the role `memorysmith-chat-github-<environment>`: `pnpm -C memorysmithapp-chat-infra exec cdk deploy MemorysmithChat<Environment>GithubDelivery`.
+5. Set its output `RoleArn` as the variable `AWS_ROLE_ARN` of the GitHub environment of the same name.
+
+Then the workflow of the environment delivers it.
+
+**The budgets** are deployed by hand too, whenever they change, in the account of production:
 
 ```sh
-pnpm -C memorysmithapp-chat-infra exec cdk deploy MemorysmithChatGithubDelivery
 pnpm -C memorysmithapp-chat-infra exec cdk deploy MemorysmithChatBudgets --parameters AlarmEmail=<address>
 ```
 
-The first writes the roles `memorysmith-chat-github-staging` and `memorysmith-chat-github-production` and outputs their ARNs, which are the variable `AWS_ROLE_ARN` of the GitHub environment of the same name. The second writes the budgets `memorysmith-chat-monthly` (US$ 20 a month, the whole chat) and `memorysmith-chat-staging-monthly` (US$ 5, its staging), alerting at 80% and 100% actual and 100% forecast, and 100% actual and forecast; CloudFormation keeps the address for the deploys that follow, and the repository, which is public, never holds it. Both were deployed on 2026-12-08, the roles' ARNs set in both GitHub environments, and the budgets read back with their limits and filters (*observed*).
+It writes the budgets `memorysmith-chat-monthly` (US$ 20 a month, the whole chat) and `memorysmith-chat-staging-monthly` (US$ 5, its staging), alerting at 80% and 100% actual and 100% forecast, and 100% actual and forecast; CloudFormation keeps the address for the deploys that follow, and the repository, which is public, never holds it. It was deployed on 2026-12-08 and the budgets read back with their limits and filters (*observed*), and destroyed on 2026-12-14 with the chat's other stacks in that account (#31).
 
-**The owner's commands**, from the root, with the credentials of the account (`AWS_PROFILE=memorysmith.app`), against the `…Data` stack of the environment named, which they find by its outputs:
+**The owner's commands**, from the root, with the credentials of the environment's account, against the `…Data` stack of the environment named, which they find by its outputs; MemorySmith's user pool is read with the profile `--memorysmith-profile <name>` names when it lives in another account, as staging's does:
 
 ```sh
 pnpm tools models
@@ -262,7 +277,7 @@ Each record has an identifier, never reused; its context, decision, rationale an
 - **Decision:** the stacks are named `MemorysmithChat{Staging|Production}{Data|Api|Hosting|Release}` and `MemorysmithChat{GithubDelivery|Budgets}`, the names the chat fixes start with `memorysmith-chat-`, and every stack is tagged `app:project` = `memorysmith-chat`. The records of the chat's hosts are written in MemorySmith's zones, as records of the chat's hosting stacks; the chat creates no zone, no OIDC provider and no bootstrap.
 - **Rationale:** a prefix of its own keeps every delivery of the chat away from the stacks of `memorysmithapp` (`Memorysmith{Production|Staging}…`) and `memorysmithapp-site` (`MemorysmithSite…`), and the project tag keeps its cost apart on the bill, as `memorysmith-site` does for the website. `test/isolation.test.ts` holds the names, the records and what the chat does not create.
 - **Consequences:** the chat depends on what MemorySmith created in the account (the zones, the OIDC provider, the bootstrap), and a change there is an issue of `memorysmithapp`. The cost of the chat also counts in the account budget `memorysmith-account-monthly` that `memorysmithapp` declares, and its staging in `memorysmith-staging-monthly`, which reads `app:environment` alone.
-- **Date:** 2026-12-08. **Status:** Accepted. **Origin:** #5.
+- **Date:** 2026-12-08. **Status:** Accepted; its account, and the zones, the OIDC provider and the bootstrap of MemorySmith it relies on, superseded for staging by [ADR-021](#adr-021-each-environment-of-the-chat-lives-in-an-aws-account-of-its-own). **Origin:** #5.
 
 ### ADR-003 Each environment reaches only the MemorySmith of the same name
 
@@ -286,7 +301,7 @@ Each record has an identifier, never reused; its context, decision, rationale an
 - **Decision:** the stack `MemorysmithChatGithubDelivery` declares one role per environment, each assumed only by a run of this repository in the GitHub environment of that name and allowed only to assume the roles of `cdk bootstrap`; the stack `MemorysmithChatBudgets` declares the two budgets, filtered by `app:project` and, for staging, `app:environment`, with the address as the CloudFormation parameter `AlarmEmail`. Both are deployed by hand, never by a run.
 - **Rationale:** a role per environment keeps a run of staging, which any branch can start, from the role of production; deploying the roles by hand keeps any run from changing what a run may do; a parameter keeps the address in the account, not in the repository, without a GitHub variable a run would need.
 - **Consequences:** a change to a role or a budget reaches AWS only when somebody deploys it by hand, and the GitHub environments and their variables are created by hand, once.
-- **Date:** 2026-12-08. **Status:** Accepted. **Origin:** #5.
+- **Date:** 2026-12-08. **Status:** Accepted; its one stack of delivery roles for both environments superseded by [ADR-021](#adr-021-each-environment-of-the-chat-lives-in-an-aws-account-of-its-own), which gives each environment's account a stack of its own. **Origin:** #5.
 
 ### ADR-006 A deploy is guarded by the MemorySmith it pairs with
 
@@ -449,3 +464,20 @@ Each record has an identifier, never reused; its context, decision, rationale an
   - A run reads the table once a second while a model writes.
   - A call stopped before its end reports no usage, so its tokens are not metered.
 - **Date:** 2026-12-10. **Status:** Accepted. **Origin:** #8, #10.
+
+### ADR-021 Each environment of the chat lives in an AWS account of its own
+
+- **Context:** the chat's stacks (its staging, its budgets, its delivery roles) ran in MemorySmith's production account, which is also the management account of its organization, and wrote their records in MemorySmith's zones. memorysmithapp/memorysmithapp#674 gives each workload and environment an account of its own in a new organization; the chat is one of them (#31). Its stacks there were destroyed on 2026-12-14, and the chat had never been delivered to production.
+- **Decision:**
+  - **One account per environment.** Staging lives in `861659142587`, the chat's staging account of the new organization; production gets an account of its own, created when the chat goes to production for the first time, in that release's cycle, and until then `cdk.json` names production as it did. `cdk.json` names the account of each environment, and every stack of an environment is deployed to it.
+  - **Each account brings itself up:** its own `cdk bootstrap`, and a stack `MemorysmithChat<Environment>GithubDelivery` that declares the account's GitHub OIDC provider with the environment's delivery role, deployed by hand as ADR-005 decided.
+  - **A zone of its own:** staging answers from `chat.stg.memorysmith.app`, a zone created by hand in its account and referenced by id, which MemorySmith staging's zone delegates to.
+- **Rationale:** an account is the boundary IAM cannot cross by mistake: the bootstrap roles a delivery assumes can change anything in their account, so in MemorySmith's account a delivery of the chat could reach MemorySmith. An account per environment keeps a run of staging, which any branch can start, out of production's account altogether. With a zone of its own the chat writes no record where MemorySmith's live, and creating the zone by hand keeps it, and its name servers in the delegation, unchanged when a stack is destroyed and deployed again. The bill of each environment is its account.
+- **Consequences:**
+  - The chat's staging was offline from the destruction of its stacks until it answered from its account, which the owner accepted.
+  - The delegation of `chat.stg` lives in `memorysmithapp`'s repository, which writes it from the zone's name servers.
+  - A new account starts with nothing: its zone, its quotas, its model access in Bedrock, its bootstrap and its delivery role are brought up by hand, once ([§5](#5-operation)).
+  - MemorySmith staging's user pool lives in MemorySmith's own staging account, so `pnpm tools` reads it with the profile `--memorysmith-profile` names, and the chat's tables with the credentials of its own account.
+  - Until production has its account, a delivery of production has no role to assume, since the chat's stacks in MemorySmith's production account were destroyed.
+  - The budgets of ADR-005 read the tags of MemorySmith's production account, where the chat's staging no longer lives; a member account is refused Budgets, so the cost of the chat's staging is its account's line of the bill in the organization's management account.
+- **Date:** 2026-12-14. **Status:** Accepted. **Origin:** #31, decided by the owner.

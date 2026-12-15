@@ -7,11 +7,10 @@ import { describe, expect, it } from 'vitest';
 import { synth } from './stacks.js';
 
 describe('what the chat owns in the account', () => {
-  const { stacks, staging, production, delivery, budgets } = synth();
+  const { stacks, staging, production, budgets } = synth();
   const all = [
     ...Object.values(stacks.environments.staging),
     ...Object.values(stacks.environments.production),
-    stacks.delivery,
     stacks.budgets,
   ];
 
@@ -29,12 +28,21 @@ describe('what the chat owns in the account', () => {
     expect(new Set(names)).toEqual(new Set(['chat.stg.memorysmith.app.', 'chat.memorysmith.app.']));
   });
 
-  it('creates no hosted zone, OIDC provider or user pool of its own', () => {
-    for (const template of [staging.hosting, production.hosting, staging.api, production.api, staging.data, production.data, delivery, budgets]) {
-      template.resourceCountIs('AWS::Route53::HostedZone', 0);
-      template.resourceCountIs('AWS::IAM::OIDCProvider', 0);
-      template.resourceCountIs('AWS::Cognito::UserPool', 0);
+  it('creates no hosted zone or user pool, and an OIDC provider only in the delivery of an environment (#31)', () => {
+    for (const env of [staging, production]) {
+      for (const template of [env.hosting, env.api, env.data, env.release, env.delivery]) {
+        template.resourceCountIs('AWS::Route53::HostedZone', 0);
+        template.resourceCountIs('AWS::Cognito::UserPool', 0);
+        template.resourceCountIs('AWS::IAM::OIDCProvider', template === env.delivery ? 1 : 0);
+      }
     }
+    budgets.resourceCountIs('AWS::IAM::OIDCProvider', 0);
+  });
+
+  it('deploys every stack of staging to the account of staging, apart from production (#31)', () => {
+    const accounts = (name: 'staging' | 'production') => new Set(Object.values(stacks.environments[name]).map((stack) => stack.account));
+    expect(accounts('staging')).toEqual(new Set(['861659142587']));
+    expect(accounts('production')).toEqual(new Set(['364362227104']));
   });
 
   it('accepts in each environment only the tokens of the MemorySmith of the same name (INV-06)', () => {

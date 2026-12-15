@@ -39,6 +39,6 @@ describe('what an environment keeps', () => {
     for (const output of ['SessionsTable', 'SubscriptionsTable', 'DataTable', 'AttachmentsBucket', 'MemorySmithUserPoolId']) {
       expect(Object.keys(staging.data.findOutputs(output))).toHaveLength(1);
     }
-    staging.data.hasOutput('MemorySmithUserPoolId', { Value: 'us-east-1_vuvmTjTHg' });
+    staging.data.hasOutput('MemorySmithUserPoolId', { Value: 'us-east-1_K1bFC1Z26' });
   });
 });
