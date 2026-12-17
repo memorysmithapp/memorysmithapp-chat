@@ -53,6 +53,7 @@ One line each; the reason lives where the link points.
 - Anything delivered or published lands on the `release/vX.Y.Z` of its issue's milestone, never on `main` from a `feat/` or `fix/` branch ([SDLC §3](docs/SDLC.md#3-branches)).
 - A workflow that delivers to staging or another environment is dispatched only on the owner's go-ahead in the session; a go-ahead to implement is not one to deliver, and pushing a branch needs none ([SDLC §8](docs/SDLC.md#8-tests-and-review)).
 - Nobody tags by hand: tags and Releases are written by the release workflow ([SDLC §10](docs/SDLC.md#10-release)).
+- A security finding, a vulnerability `pnpm audit` reports included, is a draft private Security Advisory, never an issue, a pull request, a commit message or a document; its fix goes under `Security` in `CHANGELOG.md`, citing neither, and the advisory is closed, not published, once the workflow *Staging* delivers the fix and its smoke passes ([SDLC §2.1](docs/SDLC.md#21-security-findings)).
 - A document never describes the future: if it is in a document, it is true now ([SDLC §2](docs/SDLC.md#2-issues-and-milestones)).
 - No version notes, revision dates or "internal document" footers inside documents; history lives in `CHANGELOG.md` and git ([SDLC §4](docs/SDLC.md#4-commits)).
 - Everything is written in American English (en-US): documents, code, comments, commits, branches, issue and PR text.
@@ -77,7 +78,7 @@ Each command with the directory it runs in, what it does, and the date somebody 
 
 | Command | Run in | What it does | Last verified |
 |---|---|---|---|
-| `scripts/setup-repo.sh <owner>/<repo> "<description>" <topic>[,<topic>...]` | The root | Applies the description, topics, merge options, wiki and discussions off, the ruleset `main`, write for the teams `maintainers` and `contributors`, and the branch protection of `main`; idempotent | 2026-12-08, at this repository's creation: it created the ruleset, both teams' write and the branch protection, and a second run changed nothing; run again the same day with the description restated (#3), it changed only the description |
+| `scripts/setup-repo.sh <owner>/<repo> "<description>" <topic>[,<topic>...]` | The root | Applies the description, topics, merge options, wiki and discussions off, private vulnerability reporting on, the ruleset `main`, write for the teams `maintainers` and `contributors`, and the branch protection of `main`; idempotent | 2026-12-16, against this repository: the first run turned private vulnerability reporting on and found everything else in place, and a second run changed nothing (#32) |
 | `pnpm run quality` | The root | Runs the checks of `scripts/quality.mjs` the workflow *Quality* starts with ([SDLC §8](docs/SDLC.md#8-tests-and-review)); exit 1 and the failing lines when one fails | 2026-12-08 |
 | `pnpm test` | The root | Runs the tests of the checks, each against a deliberate violation | 2026-12-08 |
 | `pnpm install` | The root | Installs the workspace: the frontend, the backend, the infrastructure and the tools | 2026-12-08 |

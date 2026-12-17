@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Applies to a repository created from memorysmithapp-template what a template does not copy:
-# the description and topics, the merge options, wiki and discussions off, the ruleset `main`
+# the description and topics, the merge options, wiki and discussions off, private vulnerability
+# reporting on, the ruleset `main`
 # protecting the default branch, write on the repository for the organization's teams `maintainers`
 # and `contributors`, and the branch protection of the default branch letting only `maintainers`
 # push to it and merge into it. Issue labels are not touched.
@@ -92,6 +93,17 @@ if [ "$settings_diff" = "{}" ]; then
 else
   gh api -X PATCH "repos/$repo" --input - <<<"$settings_diff" >/dev/null || die "could not change the repository settings"
   report changed "$(jq -r 'to_entries | map("\(.key)=\(.value)") | join(", ")' <<<"$settings_diff")"
+fi
+
+# Private vulnerability reporting on: the channel through which a report from outside opens a draft
+# Security Advisory (docs/SDLC.md §2.1).
+reporting=$(gh api "repos/$repo/private-vulnerability-reporting" --jq '.enabled' 2>/dev/null) ||
+  die "could not read whether private vulnerability reporting is on"
+if [ "$reporting" = true ]; then
+  report "already in place" "private vulnerability reporting on"
+else
+  gh api -X PUT "repos/$repo/private-vulnerability-reporting" >/dev/null || die "could not turn on private vulnerability reporting"
+  report changed "private vulnerability reporting turned on"
 fi
 
 # The ruleset `main` on the default branch: no deletion, no force push, changes only through a
